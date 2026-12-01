@@ -19,7 +19,7 @@ test("shares the supplied PNG between application branding and desktop packages"
 });
 
 test("ships the local library as the primary application", async () => {
-  const [main, app, appVersion, viteConfig, engine, styles, updateControl] = await Promise.all([
+  const [main, app, appVersion, viteConfig, engine, styles, updateControl, player, waveform, shortcuts] = await Promise.all([
     readFile(new URL("src/main.tsx", root), "utf8"),
     readFile(new URL("src/LibraryApp.tsx", root), "utf8"),
     readFile(new URL("src/appVersion.ts", root), "utf8"),
@@ -27,6 +27,9 @@ test("ships the local library as the primary application", async () => {
     readFile(new URL("src/audio/SynchronizedAudioEngine.ts", root), "utf8"),
     readFile(new URL("src/library.css", root), "utf8"),
     readFile(new URL("src/UpdateControl.tsx", root), "utf8"),
+    readFile(new URL("src/library/PlayerWorkspace.tsx", root), "utf8"),
+    readFile(new URL("src/library/PrecisionWaveform.tsx", root), "utf8"),
+    readFile(new URL("src/library/useLibraryShortcuts.ts", root), "utf8"),
   ]);
 
   assert.match(main, /import LibraryApp from "\.\/LibraryApp"/u);
@@ -42,20 +45,23 @@ test("ships the local library as the primary application", async () => {
   assert.match(engine, /source\.start\(when, Math\.max\(0, offset\)\)/u);
   assert.doesNotMatch(app, /new Audio\(\)/u);
   assert.match(engine, /linearRampToValueAtTime/u);
-  assert.match(app, /Add comparison track/u);
-  assert.match(app, /PrecisionWaveform/u);
-  assert.match(app, /className="waveform-seek"/u);
+  assert.match(app, /<PlayerWorkspace/u);
+  assert.match(app, /<LibraryWorkspace/u);
+  assert.match(player, /Add comparison track/u);
+  assert.match(player, /PrecisionWaveform/u);
+  assert.match(waveform, /className="waveform-seek"/u);
   assert.match(app, /beginWaveformScrub/u);
   assert.match(app, /finishWaveformScrub/u);
-  assert.match(app, /comparison-status-lane/u);
+  assert.match(player, /comparison-status-lane/u);
   assert.match(app, /<UpdateControl \/>/u);
   assert.match(updateControl, /brand-version[\s\S]*APP_VERSION/u);
   assert.match(appVersion, /__APP_VERSION__/u);
   assert.match(viteConfig, /__APP_VERSION__:[\s\S]*packageMetadata\.version/u);
-  assert.match(app, /PrecisionWaveform[\s\S]*comparison-duration-alert[\s\S]*waveform-card-foot/u);
+  assert.match(player, /PrecisionWaveform[\s\S]*comparison-duration-alert[\s\S]*waveform-card-foot/u);
   assert.match(app, /preloadingTrackIdRef/u);
   assert.match(app, /startTrack\(trackId, false, session\.currentTime\)/u);
-  assert.match(app, /window\.addEventListener\("keydown"/u);
+  assert.match(app, /useLibraryShortcuts\(\{/u);
+  assert.match(shortcuts, /window\.addEventListener\("keydown"/u);
   assert.match(app, /Exit focus mode/u);
   assert.doesNotMatch(app, /className="shared-timeline"/u);
   assert.match(styles, /grid-template-columns/u);
@@ -133,8 +139,11 @@ test("keeps playback and Hiyori inside one player-first shell", async () => {
 });
 
 test("attaches or replaces timestamped LRC lyrics per track", async () => {
-  const app = await readFile(new URL("src/LibraryApp.tsx", root), "utf8");
-  const actions = await readFile(new URL("src/library/TrackActions.tsx", root), "utf8");
+  const [app, actions, lyrics] = await Promise.all([
+    readFile(new URL("src/LibraryApp.tsx", root), "utf8"),
+    readFile(new URL("src/library/TrackActions.tsx", root), "utf8"),
+    readFile(new URL("src/library/LyricsPanel.tsx", root), "utf8"),
+  ]);
 
   assert.match(app, /ref=\{lyricsInputRef\}/u);
   assert.match(app, /accept=\{pickerPolicy\.lyricsAccept\}/u);
@@ -145,16 +154,18 @@ test("attaches or replaces timestamped LRC lyrics per track", async () => {
   assert.match(app, /lyrics: parsed\.lyrics/u);
   assert.match(app, /lyricsFileName: file\.name/u);
   assert.match(app, /lyrics: \[\],[\s\S]*lyricsFileName: ""/u);
-  assert.match(app, /viewport\.scrollTo/u);
-  assert.match(app, /--lyric-progress/u);
-  assert.match(app, /lines\.map\(\(line, index\)/u);
+  assert.match(lyrics, /viewport\.scrollTo/u);
+  assert.match(lyrics, /--lyric-progress/u);
+  assert.match(lyrics, /lines\.map\(\(line, index\)/u);
 });
 
 test("covers camera-layout changes and animates persistent side sheets", async () => {
-  const [app, libraryStyles, baseStyles] = await Promise.all([
+  const [app, libraryStyles, baseStyles, dialog, waveform] = await Promise.all([
     readFile(new URL("src/LibraryApp.tsx", root), "utf8"),
     readFile(new URL("src/library.css", root), "utf8"),
     readFile(new URL("src/index.css", root), "utf8"),
+    readFile(new URL("src/library/LibraryDialog.tsx", root), "utf8"),
+    readFile(new URL("src/library/PrecisionWaveform.tsx", root), "utf8"),
   ]);
 
   assert.match(app, /withSceneTransition/u);
@@ -163,11 +174,13 @@ test("covers camera-layout changes and animates persistent side sheets", async (
   assert.match(app, /webkitGetAsEntry/u);
   assert.match(app, /filesFromDroppedEntry/u);
   assert.match(app, /"workspace-player" \| "workspace-library" \| "focus-enter" \| "focus-exit"/u);
-  assert.match(app, /toggleFocusMode\(\)/u);
+  assert.match(app, /onToggleFocus: toggleFocusMode/u);
   assert.match(app, /<span>Exit focus<\/span><kbd>Esc<\/kbd>/u);
   assert.match(baseStyles, /data-scene-transition="workspace-library"/u);
-  assert.match(libraryStyles, /side-sheet-backdrop:not\(\.is-open\)[\s\S]*display: grid/u);
-  assert.match(libraryStyles, /translate3d\(105%, 0, 0\)/u);
+  assert.match(app, /<LibraryDialog open=\{storageOpen\}/u);
+  assert.match(dialog, /node\.showModal\(\)/u);
+  assert.match(libraryStyles, /\.library-dialog:not\(\[open\]\) \{ display: none; \}/u);
+  assert.match(libraryStyles, /@starting-style[\s\S]*\.side-sheet-backdrop\[open\] \.side-sheet \{ transform: translateX\(100%\)/u);
   assert.match(libraryStyles, /\.track-availability[\s\S]*min-width: 68px[\s\S]*height: 24px/u);
   assert.match(libraryStyles, /\.track-feature-icons > span[\s\S]*width: 24px[\s\S]*height: 24px/u);
   assert.match(libraryStyles, /\.library-list-toolbar > div button[\s\S]*width: 88px[\s\S]*height: 32px/u);
@@ -175,7 +188,7 @@ test("covers camera-layout changes and animates persistent side sheets", async (
   assert.match(libraryStyles, /lyric-line-enter/u);
   assert.match(libraryStyles, /--lyrics-accent: rgb\(84 127 121\)/u);
   assert.match(libraryStyles, /lyrics-source-b \{ --lyrics-accent: rgb\(200 95 109\)/u);
-  assert.match(app, /waveform-source-\$\{source === 0 \? "a" : "b"\}/u);
+  assert.match(waveform, /waveform-source-\$\{source === 0 \? "a" : "b"\}/u);
   assert.match(libraryStyles, /waveform-source-a \{ --waveform-rgb: 84 127 121/u);
   assert.match(libraryStyles, /waveform-source-b \{ --waveform-rgb: 200 95 109/u);
   assert.match(libraryStyles, /\.waveform-bars i[\s\S]*background: rgb\(var\(--waveform-rgb\)\)/u);
@@ -219,22 +232,23 @@ test("reconnect preserves queue identity and missing tracks are skippable", asyn
 });
 
 test("completes the progressive nine-track comparison workflow", async () => {
-  const [app, domain, styles, actions] = await Promise.all([
+  const [app, domain, styles, actions, player] = await Promise.all([
     Promise.all(["src/LibraryApp.tsx", "src/comparison/useComparisonWorkspace.ts"].map(file => readFile(new URL(file, root), "utf8"))).then(parts => parts.join("\n")),
     readFile(new URL("src/domain/library.ts", root), "utf8"),
     readFile(new URL("src/library.css", root), "utf8"),
     readFile(new URL("src/ComparisonActions.tsx", root), "utf8"),
+    readFile(new URL("src/library/PlayerWorkspace.tsx", root), "utf8"),
   ]);
 
   assert.match(app, /readAudioFile/u);
   assert.match(app, /ensureBuffer/u);
   assert.match(app, /Preparing comparison track/u);
-  assert.match(app, /comparison-versions/u);
+  assert.match(player, /comparison-versions/u);
   assert.match(app, /for \(let target = 1; target < 9/u);
   assert.match(actions, /Replace track/u);
   assert.match(app, /handleComparisonDrop/u);
-  assert.match(app, /Different lengths/u);
-  assert.match(app, /ended at[\s\S]*Switch source to hear the remaining audio/u);
+  assert.match(player, /Different lengths/u);
+  assert.match(player, /ended at[\s\S]*Switch source to hear the remaining audio/u);
   assert.match(app, /Back 5 seconds/u);
   assert.match(app, /Forward 5 seconds/u);
   assert.doesNotMatch(app, /Focus comparison waveforms/u);

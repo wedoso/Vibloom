@@ -8,11 +8,9 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
-  ChevronLeft,
   Database,
   FastForward,
   FileAudio,
-  FileText,
   FolderOpen,
   HardDrive,
   Headphones,
@@ -24,11 +22,9 @@ import {
   Music2,
   Pause,
   Play,
-  Plus,
   Repeat,
   Repeat1,
   Rewind,
-  Search,
   ShieldCheck,
   Shuffle,
   SkipBack,
@@ -36,14 +32,10 @@ import {
   Trash2,
   Upload,
   Volume2,
-  WandSparkles,
-  SlidersHorizontal,
-  MicVocal,
   X,
 } from "lucide-react";
 import {
   ChangeEvent,
-  CSSProperties,
   DragEvent,
   useCallback,
   useEffect,
@@ -58,22 +50,23 @@ import Live2DStage from "./Live2DStage";
 import { COMPANIONS, type CompanionId } from "./live2d/models";
 import { desktopPlayerZoomOffset } from "./live2d/playerFraming";
 import type { TrackRowHandlers } from "./library/TrackRow";
-import TrackRows from "./library/TrackRows";
+import LibraryDialog from "./library/LibraryDialog";
+import LibraryImportDialog, { type ImportSummary } from "./library/LibraryImportDialog";
+import LibraryWorkspace from "./library/LibraryWorkspace";
+import LyricsPanel from "./library/LyricsPanel";
+import PlayerWorkspace from "./library/PlayerWorkspace";
+import { formatTime } from "./library/formatTime";
+import { useLibraryShortcuts } from "./library/useLibraryShortcuts";
 import BrandMark from "./BrandMark";
 import UpdateControl from "./UpdateControl";
 import ProcessingDialog from "./ProcessingDialog";
 import { initialSettings, type MasteringSettings } from "./audio/mastering/settings";
 import { useSoundPreview } from "./audio/mastering/useSoundPreview";
-import CardProgress from "./comparison/CardProgress";
-import ComparisonCardBody from "./comparison/ComparisonCardBody";
-import ToolButton from "./comparison/ToolButton";
 import TrackSelector from "./comparison/TrackSelector";
 import { useComparisonWorkspace, type TransformKind } from "./comparison/useComparisonWorkspace";
 import { EQ_PRESETS } from "./audio/eq/presets";
-import ComparisonActions from "./ComparisonActions";
 import { makeWaveformPeaks, readAudioFile } from "./audio/audioFiles";
 
-import { REPAIR_PRESETS } from "./audio/remaster/presets";
 import { SynchronizedAudioEngine } from "./audio/SynchronizedAudioEngine";
 import { SILENT_VOCAL_POSE, type VocalPose } from "./audio/vocals/envelope";
 import { useLibraryVocals } from "./audio/vocals/useLibraryVocals";
@@ -109,11 +102,8 @@ import {
   type VocalAnalysis,
   type VocalAnalysisReference,
 } from "./domain/library";
-import { decodeLrc, LyricLine, parseLrc, parseLyricsFile, serializeLrc, serializeTxt, validateLyricTiming, type LyricTimingLine } from "./lrc";
+import { decodeLrc, parseLrc, parseLyricsFile, serializeLrc, serializeTxt, type LyricTimingLine } from "./lrc";
 import LyricsTimingEditor from "./LyricsTimingEditor";
-import LyricsToolbar from "./LyricsToolbar";
-import AlbumCollections from "./AlbumCollections";
-import FileDropRegion from "./FileDropRegion";
 import { browserLibraryPlatform } from "./platform/browserLibraryPlatform";
 import { filePickerPolicy } from "./platform/filePickerPolicy";
 import type { LibraryPlatform, StorageState } from "./platform/libraryPlatform";
@@ -126,14 +116,6 @@ import "./hong-xi-theme.css";
 const SUPPORTED_AUDIO = /\.(mp3|wav|wave|m4a|aac|ogg|oga|flac|opus|webm|aiff|aif)$/iu;
 const MAX_FILE_BYTES = 300 * 1024 * 1024;
 const SOURCE_LEAD_SECONDS = 0.025;
-
-type ImportSummary = {
-  accepted: number;
-  lyrics: number;
-  duplicates: number;
-  ignored: number;
-  errors: string[];
-};
 
 type FileWithPath = File & { webkitRelativePath?: string };
 type DroppedFileEntry = {
@@ -199,119 +181,6 @@ function withSceneTransition(update: () => void, direction: SceneTransitionDirec
     }, 390);
     sceneCleanupTimer = window.setTimeout(cleanup, 1040);
   });
-}
-
-function formatTime(seconds: number, precise = false) {
-  if (!Number.isFinite(seconds) || seconds < 0) return precise ? "00:00.000" : "00:00";
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const wholeSeconds = Math.floor(seconds % 60);
-  const base = `${hours ? `${String(hours).padStart(2, "0")}:` : ""}${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")}`;
-  return precise ? `${base}.${String(Math.floor((seconds % 1) * 1000)).padStart(3, "0")}` : base;
-}
-
-function PrecisionWaveform({
-  peaks,
-  currentTime,
-  duration,
-  label,
-  source,
-  onSeek,
-  onScrubStart,
-  onScrub,
-  onScrubEnd,
-  playing,
-  readTime,
-}: {
-  peaks: number[];
-  currentTime: number;
-  duration: number;
-  label: string;
-  source: number;
-  onSeek: (time: number) => void;
-  onScrubStart: () => void;
-  onScrub: (time: number) => void;
-  onScrubEnd: (time: number) => void;
-  playing: boolean;
-  readTime: () => number;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  const scrubbingRef = useRef(false);
-  const [isScrubbing, setIsScrubbing] = useState(false);
-  const [scrubTime, setScrubTime] = useState(0);
-  const bars = useMemo(() => (peaks.length ? peaks : new Array(144).fill(0.12)).map((peak, index) => <i key={`${label}-${index}`} style={{ height: `${Math.max(8, peak * 100)}%` }} />), [peaks, label]);
-  const safeDuration = Math.max(0, duration);
-  const displayTime = Math.max(0, Math.min(safeDuration, isScrubbing ? scrubTime : currentTime));
-  const progress = safeDuration > 0 ? displayTime / safeDuration : 0;
-  usePlaybackPaint(playing, displayTime, readTime, position => {
-    if (scrubbingRef.current || !host.current) return;
-    const time = Math.max(0, Math.min(safeDuration, position));
-    const percent = `${safeDuration > 0 ? time / safeDuration * 100 : 0}%`;
-    const played = host.current.querySelector<HTMLElement>(".waveform-played");
-    const cursor = host.current.querySelector<HTMLElement>("b");
-    const input = host.current.querySelector<HTMLInputElement>(".waveform-seek");
-    if (played) played.style.width = percent;
-    if (cursor) cursor.style.left = percent;
-    if (input) input.value = String(time);
-  });
-
-  const finishScrub = (time: number) => {
-    if (!scrubbingRef.current) return;
-    scrubbingRef.current = false;
-    setIsScrubbing(false);
-    setScrubTime(time);
-    onScrubEnd(time);
-  };
-
-  const pointerTime = (element: HTMLInputElement, clientX: number) => {
-    const bounds = element.getBoundingClientRect();
-    const progress = bounds.width > 0 ? (clientX - bounds.left) / bounds.width : 0;
-    return Math.max(0, Math.min(safeDuration, progress * safeDuration));
-  };
-
-  return (
-    <div ref={host} className={`precision-waveform waveform-source-${source === 0 ? "a" : "b"} ${peaks.length ? "is-ready" : "is-loading"} ${isScrubbing ? "is-scrubbing" : ""}`}>
-      <div className="waveform-bars">{bars}</div>
-      <span className="waveform-played" style={{ width: `${Math.max(0, Math.min(100, progress * 100))}%` }} />
-      <b style={{ left: `${Math.max(0, Math.min(100, progress * 100))}%` }} />
-      {isScrubbing && <output className="waveform-time-bubble" style={{ left: `${Math.max(0, Math.min(100, progress * 100))}%` }}>{formatTime(displayTime, true)}</output>}
-      <input
-        className="waveform-seek"
-        type="range"
-        min="0"
-        max={Math.max(safeDuration, 0.001)}
-        step="0.001"
-        value={displayTime}
-        disabled={safeDuration <= 0}
-        aria-label={`Seek ${label} waveform`}
-        aria-valuetext={formatTime(displayTime, true)}
-        onPointerDown={(event) => {
-          if (safeDuration <= 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          const time = pointerTime(event.currentTarget, event.clientX);
-          scrubbingRef.current = true;
-          setIsScrubbing(true);
-          setScrubTime(time);
-          onScrubStart();
-          onScrub(time);
-        }}
-        onPointerMove={(event) => {
-          if (!scrubbingRef.current) return;
-          const time = pointerTime(event.currentTarget, event.clientX);
-          setScrubTime(time);
-          onScrub(time);
-        }}
-        onChange={(event) => {
-          const time = Number(event.currentTarget.value);
-          setScrubTime(time);
-          if (scrubbingRef.current) onScrub(time);
-          else onSeek(time);
-        }}
-        onPointerUp={(event) => finishScrub(pointerTime(event.currentTarget, event.clientX))}
-        onPointerCancel={(event) => finishScrub(pointerTime(event.currentTarget, event.clientX))}
-      />
-    </div>
-  );
 }
 
 function PlaybackPosition({ time, duration, precise, playing, readTime, onSeek }: { time: number; duration: number; precise: boolean; playing: boolean; readTime: () => number; onSeek: (position: number) => Promise<void> }) {
@@ -404,84 +273,6 @@ function repeatLabel(mode: RepeatMode) {
   return "Repeat off";
 }
 
-function LyricsPanel({ lines, currentTime, fileName, activeSource, onAttachLyrics, onRemoveLyrics, timing, onTiming, onExport, variant = "console", playing, readTime }: { lines: LyricLine[]; currentTime: number; fileName: string; activeSource: number; onAttachLyrics: () => void; onRemoveLyrics: () => void; timing?: LyricTimingLine[]; onTiming: () => void; onExport: (format: "lrc" | "txt") => void; variant?: "console" | "focus"; playing: boolean; readTime: () => number }) {
-  const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const activeIndex = useMemo(() => {
-    let result = -1;
-    for (let index = 0; index < lines.length; index += 1) {
-      if (lines[index].time <= currentTime + 0.03) result = index;
-      else break;
-    }
-    return result;
-  }, [currentTime, lines]);
-  const activeLine = activeIndex >= 0 ? lines[activeIndex] : null;
-  const nextTime = activeIndex >= 0 ? lines[activeIndex + 1]?.time : lines[0]?.time;
-  const lineProgress = activeLine && nextTime && nextTime > activeLine.time
-    ? Math.min(100, Math.max(0, ((currentTime - activeLine.time) / (nextTime - activeLine.time)) * 100))
-    : activeLine ? 100 : 0;
-  usePlaybackPaint(playing, currentTime, readTime, position => {
-    const row = lineRefs.current[activeIndex];
-    if (!row || !activeLine) return;
-    const fill = nextTime && nextTime > activeLine.time ? Math.min(100, Math.max(0, (position - activeLine.time) / (nextTime - activeLine.time) * 100)) : 100;
-    row.style.setProperty("--lyric-progress", `${fill}%`);
-  });
-
-  useEffect(() => {
-    if (activeIndex < 0) return;
-    const viewport = viewportRef.current;
-    const line = lineRefs.current[activeIndex];
-    if (!viewport || !line) return;
-    const viewportBounds = viewport.getBoundingClientRect();
-    const lineBounds = line.getBoundingClientRect();
-    viewport.scrollTo({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      top: viewport.scrollTop + lineBounds.top - viewportBounds.top - viewport.clientHeight / 2 + lineBounds.height / 2,
-    });
-  }, [activeIndex]);
-
-  const toolbar = <LyricsToolbar fileName={fileName} untimed={!lines.length} focus={variant === "focus"} lrcError={validateLyricTiming(timing ?? lines)} onEdit={onTiming} onReplace={onAttachLyrics} onRemove={onRemoveLyrics} onExport={onExport} />;
-  if (!lines.length && timing !== undefined) {
-    return <div className={`library-lyrics-empty lyrics-plain lyrics-variant-${variant}`}>
-      {toolbar}<span className="lyrics-plain-summary">{timing.length} lines · Add timing to sync lyrics</span>
-    </div>;
-  }
-
-  if (!lines.length) {
-    return (
-      <div className={`library-lyrics-empty lyrics-variant-${variant}`}>
-        <FileText size={18} />
-        <span>No lyrics attached</span>
-        <button type="button" title="Choose an LRC or TXT file" onClick={onAttachLyrics}>Import lyrics</button>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`library-lyrics lyrics-variant-${variant} lyrics-source-${activeSource === 0 ? "a" : "b"}`} key={`${variant}:${fileName}`} aria-label={`Lyrics from ${fileName}`}>
-      {toolbar}
-      <div className="library-lyrics-viewport" ref={viewportRef}>
-        <div className="library-lyrics-list">
-          {lines.map((line, index) => (
-            <p
-              className={index === activeIndex ? "is-current" : index < activeIndex ? "is-past" : ""}
-              key={`${line.time}-${index}`}
-              ref={(node) => { lineRefs.current[index] = node; }}
-              aria-current={index === activeIndex ? "true" : undefined}
-              style={{
-                "--lyric-index": Math.min(index, 9),
-                ...(index === activeIndex ? { "--lyric-progress": `${lineProgress}%` } : {}),
-              } as CSSProperties}
-            >
-              {line.text.split("\n").map((part, partIndex) => <span key={partIndex}>{part}</span>)}
-            </p>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function usePlaybackTitle(name: string, playing: boolean, count: number) {
   useEffect(() => {
     document.title = name ? `${playing ? "Playing" : "Ready"} · ${trackDisplayName(name)} — Vibloom` : count ? `Library · ${count} tracks — Vibloom` : "Vibloom — Local Live2D Music Player";
@@ -540,6 +331,10 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
   const lyricsInputRef = useRef<HTMLInputElement>(null);
   const lyricsTargetTrackIdRef = useRef("");
   const importAlbumIdRef = useRef("");
+  const importTriggerRef = useRef<HTMLButtonElement>(null);
+  const libraryNavRef = useRef<HTMLButtonElement>(null);
+  const libraryHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusImportedLibrary = useRef(false);
   const importBusyRef = useRef(false);
   const readingDropRef = useRef(false);
   const focusModeRef = useRef(false);
@@ -568,7 +363,6 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
   const startTrackRef = useRef<(trackId: string, play?: boolean, resumeAt?: number) => Promise<boolean>>(async () => false);
   const endedRef = useRef<() => void>(() => undefined);
   const shortcutTogglePlayRef = useRef<() => Promise<void>>(async () => undefined);
-  const shortcutSwitchSourceRef = useRef<(source: number) => void>(() => undefined);
   const audioVisualRef = useRef({ ...EMPTY_AUDIO_VISUAL });
   const vocalLevelRef = useRef<VocalPose>(SILENT_VOCAL_POSE);
 
@@ -1102,7 +896,7 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
       setImporting(true);
       setImportSummary(null);
       setImportOpen(false);
-      const summary: ImportSummary = { accepted: 0, lyrics: 0, duplicates: 0, ignored: 0, errors: [] };
+      const summary: ImportSummary = { accepted: 0, lyrics: 0, duplicates: 0, albumId, ignored: 0, errors: [] };
       const audioFiles = files.filter((file) => file.type.startsWith("audio/") || SUPPORTED_AUDIO.test(file.name));
       const lyricFiles = files.filter((file) => /\.(lrc|txt)$/iu.test(file.name));
       summary.ignored = files.length - audioFiles.length - lyricFiles.length;
@@ -1259,14 +1053,33 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
     }
   }, [patchSession, patchTracks, platform, refreshStorageState, restored, setImportSummary, setMessage]);
 
+  function openImportedLibrary() {
+    if (!importSummary || !tracks.length) { setImportSummary(null); return; }
+    focusImportedLibrary.current = true;
+    setActiveAlbumId(importSummary.albumId);
+    setBrowsingAlbums(false);
+    setSearch("");
+    focusModeRef.current = false;
+    setFocusMode(false);
+    setImportSummary(null);
+    changeWorkspace("library");
+  }
+
+  useEffect(() => {
+    if (workspace !== "library" || importSummary || !focusImportedLibrary.current) return;
+    focusImportedLibrary.current = false;
+    libraryHeadingRef.current?.focus();
+  }, [workspace, importSummary]);
+
   function handleFilesInput(event: ChangeEvent<HTMLInputElement>) {
     void handleImport(event.target.files ?? [], importAlbumIdRef.current);
     event.target.value = "";
   }
 
   function openFiles(reconnect = false) {
-    importAlbumIdRef.current = reconnect ? "" : activeAlbumId;
+    importAlbumIdRef.current = reconnect || workspace !== "library" ? "" : activeAlbumId;
     reconnectModeRef.current = reconnect;
+    if (importOpen) importTriggerRef.current?.focus({ preventScroll: true });
     setImportOpen(false);
     filesInputRef.current?.click();
   }
@@ -1277,8 +1090,9 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
       openFiles(reconnect);
       return;
     }
-    importAlbumIdRef.current = reconnect ? "" : activeAlbumId;
+    importAlbumIdRef.current = reconnect || workspace !== "library" ? "" : activeAlbumId;
     reconnectModeRef.current = reconnect;
+    if (importOpen) importTriggerRef.current?.focus({ preventScroll: true });
     setImportOpen(false);
     folderInputRef.current?.click();
   }
@@ -1701,38 +1515,6 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
       setSingingKeys(current => new Set(current).add(key));
     });
   }
-  function cardTools(source: number, ready: boolean) {
-    const key = currentTrack ? vocalJobKey(currentTrack, source) : "", job = jobsSnapshot[key], transform = comparisons.jobs[source];
-    const analysis = job?.analysis ?? (source === 0 ? currentTrack?.vocalAnalysis : comparisons.record(source)?.vocalAnalysis);
-    const vocalsReady = isVocalAnalysisReady(analysis, source === 0 ? primaryDuration : comparisons.slots[source]?.duration ?? 0);
-    const vocalsBusy = job?.status === "working" || job?.status === "queued";
-    const selected = key === activeKey && singingKeys.has(key);
-    const loading = selected && vocalPlayback.loading, loadError = selected && vocalPlayback.error;
-    const enabled = singingKeys.has(key) && (!selected || vocalPlayback.ready);
-    return <span className="card-processing-tools">
-      <ToolButton aria-label={`EQ track ${source + 1}`} title="EQ & mastering · Preview and shape this track" className={transform?.kind === "eq" ? "is-working" : ""} disabled={comparisons.clearing || !ready && !transform} onClick={() => openProcessing(source, "eq")}><SlidersHorizontal size={14} /></ToolButton>
-      <ToolButton aria-label={`Audio repair track ${source + 1}`} title="Audio repair · Clean shimmer, noise and resonance" className={transform?.kind === "remaster" ? "is-working" : ""} disabled={comparisons.clearing || !ready && !transform} onClick={() => openProcessing(source, "remaster")}><WandSparkles size={14} /></ToolButton>
-      <ToolButton data-vocal-track={source + 1} data-vocal-status={vocalsBusy ? "working" : vocalsReady ? "ready" : job?.status ?? "idle"} data-vocal-playback={loading ? "loading" : loadError ? "error" : enabled ? "enabled" : "disabled"} aria-label={`${vocalsBusy ? "Cancel vocals" : loadError ? "Retry singing" : loading ? "Cancel singing" : vocalsReady ? singingKeys.has(key) ? "Disable singing" : "Enable singing" : "Prepare vocals"} track ${source + 1}`} title={job?.status === "error" ? job.error : vocalsBusy ? `${job.phase} · Click to cancel` : loadError ? `${loadError} · Click to retry loading` : loading ? "Loading vocal timing · Singing will start automatically" : vocalsReady ? enabled ? "Vocal lip sync · Disable singing" : "Vocal lip sync · Enable singing" : "Vocal lip sync · Prepare vocals (first download: 37.5 MiB)"} disabled={source > 0 && comparisons.clearing || !ready && !vocalsBusy} aria-pressed={vocalsReady ? enabled : undefined} className={vocalsBusy || loading ? "is-working" : enabled ? "is-enabled" : ""} onClick={() => prepareVocals(source)}><MicVocal size={14} /></ToolButton>
-    </span>;
-  }
-  function cardProgress(source: number) {
-    const transform = Object.values(comparisons.jobs).find(job => job.source === source);
-    const vocals = currentTrack ? jobsSnapshot[vocalJobKey(currentTrack, source)] : undefined;
-    const vocalBusy = vocals?.status === "working" || vocals?.status === "queued";
-    const progress = vocalBusy && (!transform || transform.progress === 0) ? vocals : transform;
-    return progress ? <CardProgress progress={progress.progress} label={`Track ${source + 1}: ${progress.phase}`} /> : null;
-  }
-  function cardVocalStatus(source: number) {
-    const key = currentTrack ? vocalJobKey(currentTrack, source) : "", job = jobsSnapshot[key];
-    const selected = key === activeKey && singingKeys.has(key);
-    const loadError = selected && vocalPlayback.error;
-    // Cached timing loads through the button state without replacing the footer.
-    if (!loadError && !["queued", "working", "error"].includes(job?.status ?? "")) return null;
-    const label = loadError ? "Vocal timing unavailable · Retry" : job?.status === "error" ? job.error
-      : `${job?.phase} · ${Math.round((job?.progress ?? 0) * 100)}%`;
-    return <span className={`card-vocal-status is-${loadError ? "error" : job?.status}`} role="status" title={loadError || [label, job?.detail, ...(job?.phases ?? [])].filter(Boolean).join("\n")}>{label}</span>;
-  }
-
   useEffect(() => {
     audioEngine.setVolume(session.volume);
   }, [audioEngine, session.volume]);
@@ -1747,39 +1529,27 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
 
   useEffect(() => {
     shortcutTogglePlayRef.current = togglePlay;
-    shortcutSwitchSourceRef.current = switchSource;
   });
 
-  useEffect(() => {
-    const handleShortcut = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (event.defaultPrevented || timingTrackId || target?.closest("input, textarea, select, [contenteditable='true']")) return;
-      const key = event.key.toLowerCase();
-      if (target?.closest("dialog") && !(audioEngine.previewSource !== null && /^[1-9]$/.test(key))) return;
-      if (key === "escape") {
-        if (focusModeRef.current) setFocusWithTransition(false);
-        setQueueOpen(false);
-        setStorageOpen(false);
-        setLibraryOpen(false);
+  useLibraryShortcuts({
+    timingEditorOpen: !!timingTrackId,
+    hasTracks: () => tracksRef.current.length > 0,
+    isPreviewing: () => audioEngine.previewSource !== null,
+    onEscape: event => {
+      if (importOpen) {
+        event.preventDefault();
+        setImportOpen(false);
+        importTriggerRef.current?.focus();
         return;
       }
-      if (!tracksRef.current.length) return;
-      if ((key === " " || key === "spacebar") && !event.repeat) {
-        event.preventDefault();
-        void shortcutTogglePlayRef.current();
-      } else if ((key === "f") && !event.metaKey && !event.ctrlKey && !event.altKey && !event.repeat) {
-        event.preventDefault();
-        toggleFocusMode();
-      } else if (/^[1-9]$/.test(key) && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        event.preventDefault(); shortcutSwitchSourceRef.current(Number(key) - 1);
-      } else if (key === "arrowleft" || key === "arrowright") {
-        event.preventDefault();
-        void seekTo(getTimelineTime() + (key === "arrowleft" ? -5 : 5));
-      }
-    };
-    window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, [getTimelineTime, seekTo, setFocusWithTransition, toggleFocusMode, timingTrackId]);
+      if (focusModeRef.current) setFocusWithTransition(false);
+      setLibraryOpen(false);
+    },
+    onTogglePlay: () => { void togglePlay(); },
+    onToggleFocus: toggleFocusMode,
+    onSelectSource: switchSource,
+    onSeekBy: seconds => { void seekTo(getTimelineTime() + seconds); },
+  });
 
   const changeTimedLyrics = useCallback((lyricTiming: LyricTimingLine[]) => {
     patchTracks((current) => current.map((track) => track.id === timingTrackId ? { ...track, lyricTiming } : track));
@@ -1815,11 +1585,24 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
     };
   });
 
-  const albumCollections = <AlbumCollections albums={albums} tracks={tracks} activeId={activeAlbumId} browsing={browsingAlbums} onBrowse={setBrowsingAlbums}
-    onSelect={(id) => { setActiveAlbumId(id); setMenuTrackId(""); }}
-    onSave={(album) => { setAlbums((current) => current.some((candidate) => candidate.id === album.id) ? current.map((candidate) => candidate.id === album.id ? album : candidate) : [...current, album]); setActiveAlbumId(album.id); setBrowsingAlbums(false); }}
-    onDelete={(id) => { setAlbums((current) => current.filter((album) => album.id !== id)); if (activeAlbumId === id) { setActiveAlbumId(""); setBrowsingAlbums(true); } setMessage("Album deleted. Your songs remain in the library."); }}
-    onAddTrack={addTrackToAlbum} onFilesDrop={(event, id) => void handleDrop(event, id)} />;
+  const closeVocalSelection = () => {
+    setSelectedVocalTracks([]);
+    setVocalSelectionMode(false);
+  };
+
+  const lyricsPanelProps = {
+    lines: currentTrack?.lyrics ?? [],
+    timing: currentTrack?.lyricTiming,
+    fileName: currentTrack?.lyricsFileName ?? "",
+    activeSource,
+    currentTime,
+    playing: isPlaying && visualActive,
+    readTime: getTimelineTime,
+    onExport: exportCurrentLyrics,
+    onTiming: () => { if (currentTrack) void openTimingEditor(currentTrack.id); },
+    onAttachLyrics: () => { if (currentTrack) openLyricsPicker(currentTrack.id); },
+    onRemoveLyrics: () => { if (currentTrack) removeTrackLyrics(currentTrack.id); },
+  };
 
   return (
     <main data-companion={session.companionId} className={`library-app ${tracks.length ? "has-library" : "is-empty"} ${focusMode ? "is-library-focus" : ""}`}>
@@ -1875,7 +1658,7 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
             <h1>Bring a folder.<br /><em>Let it bloom.</em></h1>
             <p>Build a queue from your own music, keep lyrics in sync, and let your companion stay with every track. Nothing is uploaded.</p>
             <div className="welcome-import-surface">
-              <button className="welcome-import-primary" type="button" onClick={() => setImportOpen((value) => !value)}><Upload size={18} /><span><strong>Import your music</strong><small>Files, albums, lyrics, or a complete folder</small></span><ChevronDown size={16} /></button>
+              <button ref={importTriggerRef} className="welcome-import-primary" type="button" aria-expanded={importOpen} onClick={() => setImportOpen((value) => !value)}><Upload size={18} /><span><strong>Import your music</strong><small>Files, albums, lyrics, or a complete folder</small></span><ChevronDown size={16} /></button>
               {importOpen && <div className="welcome-import-menu"><button type="button" onClick={() => openFiles()}><FileAudio size={17} /><span><strong>Choose files</strong><small>{pickerPolicy.isIOS ? "Browse iCloud Drive or On My iPhone in Files" : "Audio, LRC, and TXT lyric files"}</small></span></button><button type="button" onClick={() => openFolder()}><FolderOpen size={17} /><span><strong>{pickerPolicy.supportsDirectories ? "Choose a folder" : "Choose files in a folder"}</strong><small>{pickerPolicy.supportsDirectories ? "Preserve album order and matching lyrics" : "Open the folder and select multiple files"}</small></span></button></div>}
               <p>{pickerPolicy.isIOS ? "In Files, use Browse → iCloud Drive to select your music." : "Drop files here anytime · everything stays on this device"}</p>
             </div>
@@ -1888,93 +1671,95 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
         <div className={`unified-shell ${workspace === "player" ? `is-player-shell ${comparisonExpanded ? "has-version-b" : "is-solo-player"}` : "is-library-shell"}`} id="library-top">
           <aside className={`workspace-rail ${libraryOpen ? "is-open" : ""}`} aria-label="Primary navigation">
             <button className="sheet-close mobile-only" type="button" aria-label="Close navigation" onClick={() => setLibraryOpen(false)}><X size={20} /></button>
-            <button className={workspace === "player" ? "is-active" : ""} type="button" title="Player" onClick={() => changeWorkspace("player")}><Headphones size={20} /><span>Player</span></button>
-            <button className={workspace === "library" ? "is-active" : ""} type="button" title="Library" onClick={() => changeWorkspace("library")}><Library size={20} /><span>Library</span></button>
+            <button className={workspace === "player" ? "is-active" : ""} type="button" aria-current={workspace === "player" ? "page" : undefined} title="Player" onClick={() => changeWorkspace("player")}><Headphones size={20} /><span>Player</span></button>
+            <button ref={libraryNavRef} className={workspace === "library" ? "is-active" : ""} type="button" aria-current={workspace === "library" ? "page" : undefined} title="Library" onClick={() => changeWorkspace("library")}><Library size={20} /><span>Library</span></button>
             <button type="button" title="Queue" onClick={() => { setQueueOpen(true); setLibraryOpen(false); }}><ListMusic size={20} /><span>Queue</span><i>{session.queue.length}</i></button>
             <button type="button" title="Storage" onClick={() => { setStorageOpen(true); setLibraryOpen(false); void refreshStorageState(); }}><Database size={20} /><span>Storage</span></button>
           </aside>
 
           <section className={`workspace-surface ${workspace === "player" ? "is-player" : "is-library"}`}>
-          {workspace === "player" ? (
-            <div className="player-console">
-              <div className="console-heading">
-                <div><p>PLAYBACK CONSOLE</p><h1>Hear every<br /><em>difference.</em></h1></div>
-                <span className="engine-status"><i /> Local audio engine</span>
-              </div>
-              {unavailableCount > 0 && <div className="library-reconnect-banner"><FolderOpen size={17} /><span><strong>Some music needs to be reconnected.</strong><small>Your queue and order are still here.</small></span><button type="button" onClick={() => openFolder(true)}>Reconnect</button></div>}
-              <div className={`comparison-deck ${comparisonExpanded ? "has-version-b" : "is-solo"}`}>
-                <div className="version-a-zone">
-                  <article className={`waveform-card version-a ${activeSource === 0 ? "is-active" : ""}`} data-track-number="1">
-                    <div className="waveform-card-heading"><button className="source-selector" type="button" aria-label="Listen to track 1" onClick={() => switchSource(0)} aria-pressed={activeSource === 0}>1</button><div><small>ORIGINAL</small><strong>{currentTrack ? trackDisplayName(currentTrack.name) : "Choose a track"}</strong></div><span className="waveform-card-tools">{formatTime(primaryDuration)}</span></div>
-                    <PrecisionWaveform playing={isPlaying && visualActive} readTime={getTimelineTime} peaks={primaryPeaks} currentTime={currentTime} duration={primaryDuration} label="Track 1" source={0} onSeek={time => { void seekTo(time); }} onScrubStart={beginWaveformScrub} onScrub={previewWaveformSeek} onScrubEnd={time => { void finishWaveformScrub(time); }} />
-                    <div className="waveform-card-foot">{cardTools(0, !!currentTrack && primaryLoad.stage === "idle" && !!primaryPeaks.length)}{cardVocalStatus(0)}<span className={currentTrack && ["working", "queued", "error"].includes(jobsSnapshot[vocalJobKey(currentTrack)]?.status ?? "") ? "is-job-hidden" : ""}>{primaryLoad.stage !== "idle" ? "LOADING AUDIO" : comparisons.jobs[0] ? `${comparisons.jobs[0].phase} · ${Math.round(comparisons.jobs[0].progress * 100)}%` : activeSource === 0 && isPlaying ? "AUDIBLE" : "ORIGINAL · UNCHANGED"}</span></div>
-                    {cardProgress(0)}
-                  </article>
-                  {!comparisonVisible && <aside className="solo-track-context" aria-label="Solo track details"><span>SOLO MASTER</span><strong>{formatTime(Math.max(0, primaryDuration - currentTime))}</strong><small>remaining</small><i /><p>Drag the waveform<br />to seek</p></aside>}
-                </div>
-                <div className="center-stage-reserve" aria-hidden="true" />
-                <div className={`comparison-versions ${comparisonSlots.length > 1 ? "has-multiple-tracks" : ""} ${comparisonSlots.length >= 6 ? "has-many-tracks" : ""}`} aria-label="Comparison tracks">
-                  {comparisonVisible && <div className="comparison-stack-actions"><span>{comparisonSlots.length + 1} / 9 tracks</span><ToolButton aria-label="Clear all comparisons" title="Clear comparisons · Remove tracks 2–9 and their local audio" disabled={comparisons.clearing} onClick={() => { soundPreview.end(); setProcessingDialog(null); void comparisons.clearAll(); }}><Trash2 size={12} />{comparisons.clearing ? "Clearing…" : "Clear"}</ToolButton></div>}
-                  {comparisonSlots.map(slot => {
-                    const expanded = comparisonSlots.length === 1 || expandedComparison === slot.slot;
-                    return <article key={slot.id} data-track-number={slot.slot + 1} data-expanded={expanded} className={`waveform-card version-b ${activeSource === slot.slot ? "is-active" : ""} ${expanded ? "is-expanded" : "is-compact"} is-${slot.status}`} onClick={event => { if (!expanded && slot.status === "ready" && !(event.target as Element).closest("button, summary, details, input")) switchSource(slot.slot); }} onDragOver={event => event.preventDefault()} onDrop={event => handleComparisonDrop(event, slot.slot)}>
-                    <div className="waveform-card-heading"><button className="source-selector" type="button" aria-label={`Listen to track ${slot.slot + 1}`} disabled={comparisons.clearing || slot.status === "reconnect" || slot.status === "error" || Object.values(comparisons.jobs).some(job => job.target === slot.slot)} onClick={() => switchSource(slot.slot)} aria-pressed={activeSource === slot.slot} aria-expanded={expanded}>{slot.slot + 1}</button><div><small title={slot.source ? `From track ${slot.source.number} · ${slot.source.name}` : "Imported comparison"}>{slot.mastering?.settings.mode === "mastering" ? "EQ + MASTERING" : slot.eq ? `EQ · ${EQ_PRESETS.find(preset => preset.id === slot.eq?.presetId)?.name ?? "Custom"}` : slot.remaster ? `AUDIO REPAIR · ${REPAIR_PRESETS.find(preset => preset.id === slot.remaster?.presetId)?.name}` : "COMPARISON"}{slot.source && ` · FROM ${slot.source.number}`}</small><strong title={slot.name}>{!expanded && cardVocalStatus(slot.slot) || trackDisplayName(slot.name)}</strong></div><ComparisonActions number={slot.slot + 1} ready={slot.status === "ready"} onDownload={() => void comparisons.download(slot.slot)} onReplace={() => pickComparison(slot.slot)} onRemove={() => void comparisons.remove(slot.slot)} /></div>
-                    <ComparisonCardBody expanded={expanded}>
-                    <PrecisionWaveform playing={isPlaying && visualActive} readTime={getTimelineTime} peaks={slot.peaks ?? []} currentTime={expanded ? currentTime : 0} duration={slot.duration} label={`Track ${slot.slot + 1}`} source={slot.slot} onSeek={time => { void seekTo(time); }} onScrubStart={beginWaveformScrub} onScrub={previewWaveformSeek} onScrubEnd={time => { void finishWaveformScrub(time); }} />
-                    {Math.abs(primaryDuration - slot.duration) > .05 && <div className="comparison-duration-alert"><strong>Different lengths</strong><span>Shared timeline: {formatTime(timelineDuration, true)}</span></div>}
-                    </ComparisonCardBody>
-                    <div className="waveform-card-foot">{cardTools(slot.slot, slot.status === "ready")}{cardVocalStatus(slot.slot)}<span className={currentTrack && ["working", "queued", "error"].includes(jobsSnapshot[vocalJobKey(currentTrack, slot.slot)]?.status ?? "") ? "is-job-hidden" : ""} title={slot.error}>{slot.status === "loading" ? `LOADING · ${Math.round(slot.loadProgress)}%` : slot.status === "reconnect" || slot.status === "error" ? <button type="button" className="reconnect-version" onClick={() => pickComparison(slot.slot)}>Reconnect audio</button> : comparisons.jobs[slot.slot] ? `${comparisons.jobs[slot.slot].phase} · ${Math.round(comparisons.jobs[slot.slot].progress * 100)}%` : `${formatTime(slot.duration)} · ${activeSource === slot.slot && isPlaying ? "AUDIBLE" : "READY"}`}</span></div>
-                    {cardProgress(slot.slot)}
-                  </article>;
-                  })}
-                  {comparisonSlots.length < 8 && <div className="quiet-compare-entry" onDragOver={event => event.preventDefault()} onDrop={event => handleComparisonDrop(event)}><span>{comparisonVisible ? `${comparisonSlots.length + 1} / 9 tracks` : "Compare another mix?"}</span><button type="button" aria-label="Add comparison track" disabled={!currentTrack || comparisons.nextTarget() === null} onClick={() => pickComparison()}><Plus size={15} /> Add track</button><small>{comparisonVisible ? "Switch instantly with keys 1–9." : "Choose a file, or create a version from track 1."}</small></div>}
-                </div>
-              </div>
-              <div className="console-footer">
-                {activeSourceEnded && <div className="comparison-status-lane" aria-live="polite">
-                  <div className="comparison-ended-alert">Track {activeSource + 1} ended at {formatTime(activeDuration, true)}. Switch source to hear the remaining audio.</div>
-                </div>}
-                <div className="console-lower"><LyricsPanel key={currentTrack?.id} onExport={exportCurrentLyrics} playing={isPlaying && visualActive} readTime={getTimelineTime} timing={currentTrack?.lyricTiming} onTiming={() => { if (currentTrack) void openTimingEditor(currentTrack.id); }} lines={currentTrack?.lyrics ?? []} currentTime={currentTime} fileName={currentTrack?.lyricsFileName ?? ""} activeSource={activeSource} onAttachLyrics={() => { if (currentTrack) openLyricsPicker(currentTrack.id); }} onRemoveLyrics={() => { if (currentTrack) removeTrackLyrics(currentTrack.id); }} /><button className="open-library-button" type="button" onClick={() => changeWorkspace("library")}><Library size={16} /> Browse {tracks.length} tracks</button></div>
-              </div>
-            </div>
-          ) : (
-          <div className="library-list-panel">
-            {unavailableCount > 0 && <div className="library-reconnect-banner"><FolderOpen size={17} /><span><strong>Some music needs to be reconnected.</strong><small>Your playlists and order are still here.</small></span><button type="button" onClick={() => openFolder(true)}>{pickerPolicy.supportsDirectories ? "Reconnect folder" : "Reconnect files"}</button></div>}
-            <div className={`library-list-heading ${activeAlbum ? "library-album-heading" : ""}`}>
-              {activeAlbum && <span className="library-album-heading-cover">{activeAlbum.cover ? <img src={activeAlbum.cover} alt={`${activeAlbum.name} cover`} draggable={false} /> : <Music2 size={34} strokeWidth={1.2} />}</span>}
-              <div>{activeAlbum ? <><button type="button" className="album-back" onClick={() => { setActiveAlbumId(""); setBrowsingAlbums(true); }}><ChevronLeft size={12} /> Back to albums</button><h1>{activeAlbum.name}</h1><span>{filteredTracks.length} tracks · Drag rows to reorder</span></> : <><p>{browsingAlbums ? "GROUPED COLLECTIONS" : "LOCAL LIBRARY"}</p><h1>{browsingAlbums ? <>Virtual <em>albums.</em></> : <>Collected <em>manuscripts.</em></>}</h1><span>{browsingAlbums ? `${albums.length} collections · ${tracks.length} tracks` : `${filteredTracks.length} of ${tracks.length} tracks`}</span></>}</div>
-              <div className="import-menu-wrap">
-                <button className="library-import-button" type="button" onClick={() => setImportOpen((value) => !value)}><Plus size={17} /><span>Import</span><ChevronDown size={14} /></button>
-                {importOpen && <div className="import-popover"><button type="button" onClick={() => openFiles()}><FileAudio size={16} /> Add files</button><button type="button" onClick={() => openFolder()}><FolderOpen size={16} /> {pickerPolicy.supportsDirectories ? "Add folder" : "Add files from folder"}</button>{pickerPolicy.isIOS && <p style={{ margin: "6px 11px", color: "var(--library-muted)", fontSize: 11, lineHeight: 1.5 }}>In Files, choose Browse → iCloud Drive. You can select multiple music and lyric files.</p>}</div>}
-              </div>
-            </div>
-            {albumCollections}
-            {!browsingAlbums && <>
-            <div className="library-list-toolbar">
-              <div><button type="button" onClick={() => void playAll(false)}><Play size={16} fill="currentColor" /> Play all</button><button type="button" onClick={() => void playAll(true)}><Shuffle size={16} /> Shuffle</button></div>
-              <label><Search size={15} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search your library" /></label>
-            </div>
-            <div className="library-vocal-toolbar">
-              {vocalSelectionMode ? <><label><input type="checkbox" aria-label="Select all visible songs for vocal preparation" checked={filteredTracks.length > 0 && filteredTracks.every((track) => selectedVocalTracks.includes(track.id))} onChange={(event) => setSelectedVocalTracks(event.target.checked ? filteredTracks.map((track) => track.id) : [])} /> Select songs</label>
-              <button type="button" disabled={!selectedVocalTracks.length} onClick={() => { libraryVocals.prepare(tracks.filter((track) => selectedVocalTracks.includes(track.id))); setSelectedVocalTracks([]); setVocalSelectionMode(false); }}>Prepare vocal lip sync{selectedVocalTracks.length ? ` (${selectedVocalTracks.length})` : ""}</button>
-              <button type="button" onClick={() => { setVocalSelectionMode(false); setSelectedVocalTracks([]); }}>Cancel selection</button></> : <button type="button" onClick={() => setVocalSelectionMode(true)}>Prepare lip sync</button>}<small>Processes in the background · keep listening</small>
-            </div>
-            <FileDropRegion albumName={activeAlbum?.name} onFilesDrop={(event) => void handleDrop(event)}>
-            <div className="track-table" role="table" aria-label="Local music library">
-              <div className="track-row track-table-header" role="row"><span>#</span><span>Track</span><span>Status</span><span>Time</span><span /></div>
-              <TrackRows tracks={filteredTracks} activeId={session.currentTrackId} playing={isPlaying} album={activeAlbum ?? undefined} albums={albums}
-                selectedIds={selectedVocalTracks} selecting={vocalSelectionMode} menuId={menuTrackId} draggedId={albumDrag} drop={albumDrop}
-                jobs={libraryVocals.jobs} handlers={rowHandlers} displayName={trackDisplayName} duration={formatTime} />
-              {!filteredTracks.length && <p className="library-empty-results">{search ? "No songs match your search." : "This album is empty. Drop music here, or use Edit album to choose songs from your library."}</p>}
-            </div>
-            </FileDropRegion>
-            </>}
-          </div>
-          )}
+            {workspace === "player" ? <PlayerWorkspace
+              currentTrack={currentTrack}
+              trackCount={tracks.length}
+              unavailableCount={unavailableCount}
+              original={{ duration: primaryDuration, peaks: primaryPeaks, loading: primaryLoad.stage !== "idle" }}
+              currentTime={currentTime}
+              timelineDuration={timelineDuration}
+              isPlaying={isPlaying}
+              waveform={{
+                playing: isPlaying && visualActive,
+                readTime: getTimelineTime,
+                onSeek: time => { void seekTo(time); },
+                onScrubStart: beginWaveformScrub,
+                onScrub: previewWaveformSeek,
+                onScrubEnd: time => { void finishWaveformScrub(time); },
+              }}
+              activeSource={activeSource}
+              endedAt={activeSourceEnded ? activeDuration : null}
+              expandedComparison={expandedComparison}
+              comparisonSlots={comparisonSlots}
+              comparisons={comparisons}
+              vocals={{ jobsSnapshot, activeKey, singingKeys, playback: vocalPlayback, prepare: prepareVocals }}
+              lyrics={<LyricsPanel key={currentTrack?.id} {...lyricsPanelProps} />}
+              onReconnect={() => openFolder(true)}
+              onOpenLibrary={() => changeWorkspace("library")}
+              onSelectSource={switchSource}
+              onPickComparison={pickComparison}
+              onDropComparison={handleComparisonDrop}
+              onClearComparisons={() => { soundPreview.end(); setProcessingDialog(null); void comparisons.clearAll(); }}
+              onOpenProcessing={openProcessing}
+            /> : <LibraryWorkspace
+              headingRef={libraryHeadingRef}
+              importTriggerRef={importTriggerRef}
+              search={search}
+              onSearch={setSearch}
+              unavailableCount={unavailableCount}
+              collections={{
+                albums, tracks, activeId: activeAlbumId, browsing: browsingAlbums,
+                onBrowse: setBrowsingAlbums,
+                onSelect: id => { setActiveAlbumId(id); setMenuTrackId(""); },
+                onSave: album => {
+                  setAlbums(current => current.some(candidate => candidate.id === album.id) ? current.map(candidate => candidate.id === album.id ? album : candidate) : [...current, album]);
+                  setActiveAlbumId(album.id);
+                  setBrowsingAlbums(false);
+                },
+                onDelete: id => {
+                  setAlbums(current => current.filter(album => album.id !== id));
+                  if (activeAlbumId === id) { setActiveAlbumId(""); setBrowsingAlbums(true); }
+                  setMessage("Album deleted. Your songs remain in the library.");
+                },
+                onAddTrack: addTrackToAlbum,
+                onFilesDrop: (event, id) => { void handleDrop(event, id); },
+              }}
+              rows={{
+                tracks: filteredTracks, activeId: session.currentTrackId, playing: isPlaying, album: activeAlbum, albums,
+                selectedIds: selectedVocalTracks, selecting: vocalSelectionMode, menuId: menuTrackId, draggedId: albumDrag,
+                drop: albumDrop, jobs: libraryVocals.jobs, handlers: rowHandlers,
+              }}
+              vocalSelection={{
+                onStart: () => setVocalSelectionMode(true),
+                onChange: setSelectedVocalTracks,
+                onPrepare: () => {
+                  libraryVocals.prepare(tracks.filter(track => selectedVocalTracks.includes(track.id)));
+                  closeVocalSelection();
+                },
+                onCancel: closeVocalSelection,
+              }}
+              importMenu={{
+                open: importOpen, supportsDirectories: pickerPolicy.supportsDirectories, isIOS: pickerPolicy.isIOS,
+                onToggle: () => setImportOpen(value => !value),
+                onFiles: () => openFiles(),
+                onFolder: () => openFolder(),
+                onReconnect: () => openFolder(true),
+                onDrop: event => { void handleDrop(event); },
+              }}
+              onBackToAlbums={() => { setActiveAlbumId(""); setBrowsingAlbums(true); }}
+              onPlayAll={shuffle => { void playAll(shuffle); }}
+            />}
           </section>
 
           <aside className="persistent-stage-panel">
-            {focusMode && currentTrack && (currentTrack.lyrics.length || currentTrack.lyricTiming?.length) ? <LyricsPanel key={currentTrack?.id} onExport={exportCurrentLyrics} playing={isPlaying && visualActive} readTime={getTimelineTime} timing={currentTrack.lyricTiming} onTiming={() => void openTimingEditor(currentTrack.id)} lines={currentTrack.lyrics} currentTime={currentTime} fileName={currentTrack.lyricsFileName} activeSource={activeSource} variant="focus" onAttachLyrics={() => openLyricsPicker(currentTrack.id)} onRemoveLyrics={() => removeTrackLyrics(currentTrack.id)} /> : null}
+            {focusMode && currentTrack && (currentTrack.lyrics.length || currentTrack.lyricTiming?.length) ? <LyricsPanel key={currentTrack.id} {...lyricsPanelProps} variant="focus" /> : null}
             <div className="persistent-stage-canvas"><Live2DStage renderActive={visualActive} companionId={session.companionId} containModel layoutKey={`${workspace}:${focusMode ? "focus" : "room"}`} playerZoomOffset={desktopPlayerZoomOffset} featuresRef={audioVisualRef} vocalLevelRef={vocalLevelRef} readVocalPose={readVocalPose} variant="player" trackLabel={currentTrack?.name ?? "Library ready"} activeSource={activeSource} isComparing={comparisonReady} isPlaying={isPlaying} focusMode={focusMode} /></div>
             <div className="stage-source-indicator"><span className={`is-active source-${activeSource === 0 ? "a" : "b"}`}>{activeSource + 1}</span><small>{comparisonReady ? `Listening to track ${activeSource + 1}` : "Solo playback"}</small></div>
           </aside>
@@ -2000,13 +1785,20 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
       {timingTrack?.lyricTiming && <LyricsTimingEditor key={timingTrack.id} name={trackDisplayName(timingTrack.name)} lines={timingTrack.lyricTiming} duration={timelineDuration} isPlaying={isPlaying} getTime={getTimelineTime}
         onChange={changeTimedLyrics}
         onScrubStart={beginWaveformScrub} onScrubEnd={finishWaveformScrub} onSeek={seekTo} onTogglePlay={toggleTimingPlayback} onSave={saveTimedLyrics} onClose={closeTimingEditor} />}
-      {(importing || importSummary) && <div className="modal-backdrop"><section className="import-summary" role="dialog" aria-modal="true" aria-labelledby="import-title"><button className="sheet-close" type="button" aria-label="Close import summary" onClick={() => { if (!importing) setImportSummary(null); }}><X size={20} /></button><p>LOCAL INDEX</p><h2 id="import-title">{importing ? "Reading your music…" : "Import complete"}</h2>{importing ? <div className="import-loader"><span /><small>Indexing audio and matching lyrics without decoding every track.</small></div> : importSummary && <><div className="import-stats"><div><strong>{importSummary.accepted}</strong><span>New tracks</span></div><div><strong>{importSummary.lyrics}</strong><span>Lyrics matched</span></div><div><strong>{importSummary.duplicates}</strong><span>Reconnected / duplicate</span></div><div><strong>{importSummary.ignored}</strong><span>Ignored</span></div></div>{importSummary.errors.length > 0 && <div className="import-errors">{importSummary.errors.map((error) => <span key={error}>{error}</span>)}</div>}<button className="primary-action" type="button" onClick={() => setImportSummary(null)}>Open library</button></>}</section></div>}
+      {(importing || importSummary) && <LibraryImportDialog
+        importing={importing}
+        summary={importSummary}
+        hasTracks={tracks.length > 0}
+        onDismiss={() => setImportSummary(null)}
+        onOpenLibrary={openImportedLibrary}
+        returnFocus={() => importTriggerRef.current ?? libraryNavRef.current}
+      />}
 
-      <div className={`side-sheet-backdrop ${queueOpen ? "is-open" : ""}`} onClick={() => setQueueOpen(false)}><aside className="side-sheet queue-sheet" onClick={(event) => event.stopPropagation()}><button className="sheet-close" type="button" aria-label="Close queue" onClick={() => setQueueOpen(false)}><X size={20} /></button><p>UP NEXT</p><h2>Current queue</h2><span>{session.queue.length} tracks · {session.shuffle ? "shuffle" : "in order"}</span><div className="queue-list">{session.queue.map((trackId, index) => { const track = tracksById.get(trackId); if (!track) return null; return <div className={trackId === session.currentTrackId ? "is-active" : ""} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", trackId)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => moveQueueTrack(event.dataTransfer.getData("text/plain"), trackId)} key={trackId}><span>{String(index + 1).padStart(2, "0")}</span><button type="button" onClick={() => void startTrack(trackId, true, 0)}><strong>{trackDisplayName(track.name)}</strong><small>{track.sourceLabel}</small></button><span className="queue-move"><button type="button" aria-label="Move up" onClick={() => reorderQueue(trackId, -1)}><ArrowUp size={13} /></button><button type="button" aria-label="Move down" onClick={() => reorderQueue(trackId, 1)}><ArrowDown size={13} /></button></span><button type="button" aria-label="Remove from queue" onClick={() => patchSession((current) => ({ ...current, queue: current.queue.filter((id) => id !== trackId) }))}><X size={14} /></button></div>; })}</div><button className="destructive-text-button" type="button" onClick={() => setConfirmAction("queue")}><Trash2 size={14} /> Clear queue only</button></aside></div>
+      <LibraryDialog open={queueOpen} className="side-sheet-backdrop" labelledBy="queue-title" onDismiss={() => setQueueOpen(false)}><aside className="side-sheet queue-sheet"><button className="sheet-close" type="button" aria-label="Close queue" onClick={() => setQueueOpen(false)}><X size={20} /></button><p>UP NEXT</p><h2 id="queue-title">Current queue</h2><span>{session.queue.length} tracks · {session.shuffle ? "shuffle" : "in order"}</span><div className="queue-list">{session.queue.map((trackId, index) => { const track = tracksById.get(trackId); if (!track) return null; return <div className={trackId === session.currentTrackId ? "is-active" : ""} draggable onDragStart={(event) => event.dataTransfer.setData("text/plain", trackId)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => moveQueueTrack(event.dataTransfer.getData("text/plain"), trackId)} key={trackId}><span>{String(index + 1).padStart(2, "0")}</span><button type="button" onClick={() => void startTrack(trackId, true, 0)}><strong>{trackDisplayName(track.name)}</strong><small>{track.sourceLabel}</small></button><span className="queue-move"><button type="button" aria-label="Move up" onClick={() => reorderQueue(trackId, -1)}><ArrowUp size={13} /></button><button type="button" aria-label="Move down" onClick={() => reorderQueue(trackId, 1)}><ArrowDown size={13} /></button></span><button type="button" aria-label="Remove from queue" onClick={() => patchSession((current) => ({ ...current, queue: current.queue.filter((id) => id !== trackId) }))}><X size={14} /></button></div>; })}</div><button className="destructive-text-button" type="button" onClick={() => setConfirmAction("queue")}><Trash2 size={14} /> Clear queue only</button></aside></LibraryDialog>
 
-      <div className={`side-sheet-backdrop ${storageOpen ? "is-open" : ""}`} onClick={() => setStorageOpen(false)}>
-        <aside className="side-sheet storage-sheet" onClick={(event) => event.stopPropagation()}>
-          <div className="sheet-heading"><div><p>LOCAL STORAGE</p><h2>Keep what matters.</h2></div><button className="sheet-close" type="button" aria-label="Close storage" onClick={() => setStorageOpen(false)}><X size={20} /></button></div>
+      <LibraryDialog open={storageOpen} className="side-sheet-backdrop" labelledBy="storage-title" onDismiss={() => setStorageOpen(false)}>
+        <aside className="side-sheet storage-sheet">
+          <div className="sheet-heading"><div><p>LOCAL STORAGE</p><h2 id="storage-title">Keep what matters.</h2></div><button className="sheet-close" type="button" aria-label="Close storage" onClick={() => setStorageOpen(false)}><X size={20} /></button></div>
           <p className="sheet-description">{storageState.persistent ? "Browser protection is enabled." : "The browser may clear cached audio when space is low."}</p>
           <section className="storage-usage" aria-label="Storage usage"><div><strong>{formatBytes(storageState.usage)}</strong><span>used of {storageState.quota ? formatBytes(storageState.quota) : "browser-managed space"}</span></div><div className="storage-bar"><i style={{ width: `${storageState.quota ? Math.min(100, storageState.usage / storageState.quota * 100) : 0}%` }} /></div></section>
           <label className="cache-toggle"><span><strong>Automatically keep new music</strong><small>On by default. New library tracks and comparison files remain playable after reopening Vibloom.</small></span><input type="checkbox" checked={session.cacheEnabled} onChange={(event) => { if (event.target.checked) void cacheAvailableTracks(); else { patchSession({ cacheEnabled: false }); setMessage("Automatic caching paused. Existing cached audio was kept."); } }} /></label>
@@ -2015,9 +1807,9 @@ export default function LibraryApp({ platform = browserLibraryPlatform }: { plat
           <div className="storage-actions"><button type="button" onClick={() => setConfirmAction("queue")}><span><strong>Clear queue only</strong><small>Keep library and audio</small></span><X size={16} /></button><button type="button" onClick={() => setConfirmAction("cache")}><span><strong>Clear cached audio</strong><small>Keep playlists and lyrics</small></span><Trash2 size={16} /></button><button className="is-destructive" type="button" onClick={() => setConfirmAction("reset")}><span><strong>Reset Vibloom</strong><small>Remove everything from this browser</small></span><Trash2 size={16} /></button></div>
           <div className="storage-app-version"><span>Vibloom version</span><strong>{APP_VERSION}</strong><small>Click the version beside the Vibloom logo to check for updates.</small></div>
         </aside>
-      </div>
+      </LibraryDialog>
 
-      {confirmAction && <div className="modal-backdrop"><section className="confirm-dialog" role="alertdialog" aria-modal="true"><p>PLEASE CONFIRM</p><h2>{confirmAction === "cache" ? "Clear cached audio?" : confirmAction === "queue" ? "Clear the current queue?" : "Reset Vibloom on this device?"}</h2><span>{confirmAction === "cache" ? "Your playlists, lyrics and track order will remain. Uncached tracks may need to be reconnected." : confirmAction === "queue" ? "Your library, playlists and cached audio will not be changed." : "This removes the library index, playlists, settings and all cached audio from this browser."}</span><div><button type="button" onClick={() => setConfirmAction(null)}>Cancel</button><button className="confirm-destructive" type="button" onClick={() => { if (confirmAction === "cache") void clearAudioCache(); else if (confirmAction === "queue") clearQueue(); else void resetLibrary(); }}>{confirmAction === "reset" ? "Reset Vibloom" : "Continue"}</button></div></section></div>}
+      {confirmAction && <LibraryDialog className="modal-backdrop" labelledBy="library-confirm-title" alert onDismiss={() => setConfirmAction(null)}><section className="confirm-dialog"><h2 id="library-confirm-title">{confirmAction === "cache" ? "Clear cached audio?" : confirmAction === "queue" ? "Clear the current queue?" : "Reset Vibloom on this device?"}</h2><span>{confirmAction === "cache" ? "Your playlists, lyrics and track order will remain. Uncached tracks may need to be reconnected." : confirmAction === "queue" ? "Your library, playlists and cached audio will not be changed." : "This removes the library index, playlists, settings and all cached audio from this browser."}</span><div><button type="button" onClick={() => setConfirmAction(null)}>Cancel</button><button className="confirm-destructive" type="button" onClick={() => { if (confirmAction === "cache") void clearAudioCache(); else if (confirmAction === "queue") clearQueue(); else void resetLibrary(); }}>{confirmAction === "reset" ? "Reset Vibloom" : "Continue"}</button></div></section></LibraryDialog>}
     </main>
   );
 }

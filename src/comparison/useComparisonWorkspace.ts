@@ -19,11 +19,13 @@ type Options = {
   patchTracks: (update: (tracks: LibraryTrack[]) => LibraryTrack[]) => void;
   engine: SynchronizedAudioEngine; platform: LibraryPlatform; cacheEnabled: () => boolean;
   onMessage: (message: string) => void; onSelect: (index: number) => void;
+  trackLabel?: (index: number) => string;
   forgetVocals: (track: LibraryTrack, source: number) => void;
 };
 import { runAudioJob } from "../audio/processingQueue";
 const aborted = () => new DOMException("Source changed or cancelled", "AbortError");
-export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTracks, engine, platform, cacheEnabled, onMessage, onSelect, forgetVocals }: Options) {
+const numberedTrackLabel = (index: number) => String(index + 1);
+export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTracks, engine, platform, cacheEnabled, onMessage, onSelect, forgetVocals, trackLabel = numberedTrackLabel }: Options) {
   const [slots, setSlots] = useState<Record<number, CompareView>>({});
   const [jobs, setJobs] = useState<Record<number, TransformJob>>({});
   const [clearing, setClearing] = useState(false);
@@ -113,7 +115,7 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
   const select = useCallback(async (index: number) => {
     if (index > 0 && clearingRef.current) return;
     const replacing = () => [...controllers.current.values()].some(job => job.target === index);
-    if (replacing()) { onMessage(`Track ${index + 1} is being updated. Select it once the new version is ready.`); return; }
+    if (replacing()) { onMessage(`Track ${trackLabel(index)} is being updated. Select it once the new version is ready.`); return; }
     const request = ++selection.current;
     const switchWhenReady = async () => {
       if (request !== selection.current) return;
@@ -130,7 +132,7 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
     const task = selectionTail.current.then(switchWhenReady);
     selectionTail.current = task.catch(() => undefined);
     return task;
-  }, [ensureBuffer, engine, onSelect, onMessage]);
+  }, [ensureBuffer, engine, onSelect, onMessage, trackLabel]);
   const cancelTouching = useCallback((index: number) => { for (const [source, job] of controllers.current) if (job.source === index || job.target === index) cancel(source); }, [cancel]);
   const commitFile = useCallback(async (source: number | null, target: number, file: File, changes: Partial<TrackComparison>, controller: AbortController, generation: number, inputId?: string) => {
     const root = readRoot(); if (!root || target < 1 || target > 8) throw aborted();
@@ -149,7 +151,7 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
       }
       valid();
       const next: TrackComparison = { ...changes, id, slot: target, cacheKey: key, name: file.name, size: file.size, lastModified: file.lastModified, duration: buffer.duration, peaks: makeWaveformPeaks(buffer), availability: cached ? "available" : "session", persistence: cached ? "cached" : "indexed" };
-      if (engine.selectedSource === target) throw new Error(`Track ${target + 1} is selected. Switch tracks before replacing it.`);
+      if (engine.selectedSource === target) throw new Error(`Track ${trackLabel(target)} is selected. Switch tracks before replacing it.`);
       forgetVocals(root, target);
       engine.setBuffer(target, buffer); engine.trimDecodedBuffers();
       if (!cached) files.current.set(key, file);
@@ -159,7 +161,7 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
       if (previous) { files.current.delete(comparisonCacheKey(root.id, previous)); if (previous.persistence === "cached") await platform.audioFiles.remove(comparisonCacheKey(root.id, previous)).catch(() => undefined); }
       return notice;
     } finally { if (attempted && (!cached || !committed)) await platform.audioFiles.remove(key).catch(() => undefined); }
-  }, [readRoot, sourceIdentity, record, engine, cacheEnabled, platform, forgetVocals, patchTracks]);
+  }, [readRoot, sourceIdentity, record, engine, cacheEnabled, platform, forgetVocals, patchTracks, trackLabel]);
   const nextTarget = useCallback((source = 0) => {
     const occupied = new Set(comparisonsOf(readRoot() ?? { comparison: null } as LibraryTrack).map(item => item.slot));
     for (const job of controllers.current.values()) occupied.add(job.target);
@@ -169,21 +171,21 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
   const importFile = useCallback(async (file: File, target: number) => {
     if (clearingRef.current) return;
     if (!readRoot()) { onMessage("Choose a library track first."); return; }
-    if (engine.selectedSource === target) { onMessage(`Track ${target + 1} is selected. Switch tracks before replacing it.`); return; }
+    if (engine.selectedSource === target) { onMessage(`Track ${trackLabel(target)} is selected. Switch tracks before replacing it.`); return; }
     cancelTouching(target); const controller = new AbortController(), generation = epoch.current;
     const source = -target; controllers.current.set(source, { controller, source: target, target });
     setJobs(current => ({ ...current, [source]: { kind: "eq", source: target, target, presetId: "import", phase: "Reading audio", progress: .1 } }));
     try {
       const notice = await runAudioJob(controller.signal, () => commitFile(null, target, file, {}, controller, generation));
-      onMessage(`Track ${target + 1} ready.${notice}`);
+      onMessage(`Track ${trackLabel(target)} ready.${notice}`);
     } catch (error) { if (error instanceof Error && error.name !== "AbortError") onMessage(error.message); }
     finally { if (controllers.current.get(source)?.controller === controller) { controllers.current.delete(source); setJobs(current => { const next = { ...current }; delete next[source]; return next; }); } }
-  }, [readRoot, cancelTouching, commitFile, onMessage, engine]);
+  }, [readRoot, cancelTouching, commitFile, onMessage, engine, trackLabel]);
   const process = useCallback(async (source: number, target: number, kind: TransformKind, presetId: string, settings?: MasteringSettings) => {
     const sound = settings ? snapshotSettings(settings) : undefined;
     if (clearingRef.current) throw new Error("Comparison cleanup is still finishing.");
     if (source === target || target < 1 || target > 8) throw new Error("Choose another output track from 2 to 9.");
-    if (engine.selectedSource === target) throw new Error(`Track ${target + 1} is selected. Choose another output or switch tracks before replacing it.`);
+    if (engine.selectedSource === target) throw new Error(`Track ${trackLabel(target)} is selected. Choose another output or switch tracks before replacing it.`);
     if ([...controllers.current.values()].some(job => job.source === source || job.target === source || job.source === target || job.target === target)) throw new Error("That track is already processing. Choose another output or wait.");
     const root = readRoot(), inputId = sourceIdentity(source), generation = epoch.current;
     if (!root || !inputId) throw new Error("Load this track before processing.");
@@ -209,14 +211,14 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
       const name = `${withoutExtension(parent.name)}.${sound?.mode === "mastering" ? "mastering" : kind === "remaster" ? "audio-repair" : kind}-${presetId}.wav`;
       const notice = await commitFile(source, target, new File([blob], name, { type: "audio/wav", lastModified: createdAt }), { ...details, source: parent }, controller, generation, inputId);
       const presetName = kind === "remaster" ? getRepairPreset(presetId).name : (presetId === "custom" ? "Custom EQ" : getEqPreset(presetId).name);
-      onMessage(`${presetName} ready in track ${target + 1}.${notice}`);
+      onMessage(`${presetName} ready in track ${trackLabel(target)}.${notice}`);
       return true;
       });
     } finally {
       if (controllers.current.get(source)?.controller === controller) { controllers.current.delete(source); setJobs(current => { const next = { ...current }; delete next[source]; return next; }); }
       engine.trimDecodedBuffers();
     }
-  }, [readRoot, sourceIdentity, record, ensureBuffer, commitFile, onMessage, engine]);
+  }, [readRoot, sourceIdentity, record, ensureBuffer, commitFile, onMessage, engine, trackLabel]);
   const remove = useCallback(async (index: number) => {
     cancelTouching(index); const root = readRoot(), item = record(index); if (!root || !item) return;
     reads.current.get(`${root.id}:${item.id}`)?.abort();
@@ -228,8 +230,8 @@ export function useComparisonWorkspace({ rootId, readRoot, readTracks, patchTrac
     patchTracks(current => current.map(track => track.id === root.id ? withComparisons(track, comparisonsOf(track).filter(version => version.id !== item.id)) : track));
     setSlots(current => { const next = { ...current }; delete next[index]; return next; });
     if (item.persistence === "cached") await platform.audioFiles.remove(comparisonCacheKey(root.id, item)).catch(() => undefined);
-    onMessage(`Track ${index + 1} removed. Other versions remain available.`);
-  }, [cancelTouching, readRoot, record, forgetVocals, engine, select, patchTracks, platform, onMessage]);
+    onMessage(`Track ${trackLabel(index)} removed. Other versions remain available.`);
+  }, [cancelTouching, readRoot, record, forgetVocals, engine, select, patchTracks, platform, onMessage, trackLabel]);
   const download = useCallback(async (index: number) => {
     if (clearingRef.current) return;
     const generation = epoch.current;
