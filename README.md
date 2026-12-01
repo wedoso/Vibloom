@@ -47,7 +47,7 @@ On mobile, tap **Edit lyrics** in Player, or open **Listening options → Lyrics
 
 **Listening options → Lock-screen & car lyrics** enables or disables system lyric publishing on mobile and remembers your choice. In-app lyrics continue to work with this switch off. Car lyrics use the system artist field because browsers cannot directly control a Bluetooth receiver's lyric display.
 
-Timed system lyrics use a 100 ms publishing heartbeat and push the current playback position immediately when a line changes, matching the original mobile publishing cadence. Turning system lyrics off returns normal progress updates to 1 Hz. Title and cover stay on the same metadata object while lyrics change. Lock-screen and receiver delivery, including progress-bar redraws, still need physical-device verification; see the [publishing history](docs/mobile-ui.md#system-lyric-publishing-history).
+Timed system lyrics check the audio clock at up to 100 ms intervals and update only the artist field on each line change. System progress extrapolates from the existing position anchor, with updates for transport changes and measured drift instead of rewriting it on every lyric. Playback status → Copy diagnostics includes browser lyric timing counters without lyric content; receiver delivery remains unobservable. Lock-screen and receiver behavior still need physical-device verification; see the [publishing history](docs/mobile-ui.md#system-lyric-publishing-history).
 
 On desktop, Shuffle plays each queued song once per cycle. Added songs join the current cycle and **Play next** takes priority. Queue keeps listing already-played songs after a cycle ends; enable **Repeat all** for continuous shuffled playback, including a one-song queue.
 

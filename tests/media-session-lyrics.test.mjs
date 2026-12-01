@@ -71,3 +71,21 @@ test('a seek into rapid lyrics re-arms the next boundary instead of waiting for 
   for (let ms = 0; ms < 600; ms += 5) t.mock.timers.tick(5);
   assert.deepEqual(writes, fast.map(line => line.text), 'a paused visual renderer must not leave lyrics on the pre-seek schedule');
 });
+
+test('timing diagnostics distinguish a delayed check from an explicit seek without exposing text', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.mock.method(performance, 'now', () => Date.now());
+  const samples = [], events = new EventTarget(); events.visibilityState = 'hidden';
+  let time = 0;
+  const binding = bindMediaSessionLyrics({ artist: 'Vibloom' }, lines, () => time, 12, true, events, () => {}, sample => samples.push(sample));
+  t.after(() => binding.dispose());
+  time = 10.5; t.mock.timers.tick(1000);
+  const delayed = samples.at(-1);
+  assert.equal(delayed.skippedLines, 3);
+  assert.equal(delayed.lateMs, 500);
+  assert.ok(delayed.gapMs > 0);
+  assert.equal(delayed.hidden, true);
+  assert.doesNotMatch(JSON.stringify(samples), /歌词|Second|Last/);
+  time = 0; binding.refresh(); time = 10.5; binding.refresh();
+  assert.equal(samples.at(-1).skippedLines, 0, 'explicit seeks do not count as missed lyric callbacks');
+});

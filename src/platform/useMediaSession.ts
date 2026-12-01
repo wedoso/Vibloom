@@ -3,6 +3,7 @@ import { createMediaSessionAnchor, createMediaMetadataObserver, needsMediaSessio
 import { bindMediaSession, type MediaControls, mediaMetadataDetails } from "./mediaSession";
 import { bindMediaSessionLyrics, mediaLyricArtist, type MediaLyric } from "./mediaSessionLyrics";
 import { createMediaPositionPublisher } from "./mediaPositionPublisher";
+import { systemLyricsDiagnostics } from "./systemLyricsDiagnostics";
 import { prepareMediaArtwork } from "./mediaArtwork";
 
 type MediaState = {
@@ -34,9 +35,8 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
     const positions = createMediaPositionPublisher(navigator.mediaSession, () => controlsRef.current.getTime(), undefined, () => controlsRef.current.isAdvancing?.() ?? stateRef.current.isPlaying);
     positionUpdates.current = positions;
     const wake = () => {
-      // A changed lyric already forces its matching position. Otherwise publish
-      // explicitly so small paused seeks and lifecycle wakes bypass throttling.
-      if (!lyricUpdates.current?.refresh()) positions.update(stateRef.current, true);
+      lyricUpdates.current?.refresh();
+      positions.update(stateRef.current, true);
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("pageshow", wake);
@@ -68,16 +68,16 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
     };
   }, [state.enabled]);
 
-  // Restore the original mobile system-publishing cadence while lyrics are on.
+  // Check the audio clock frequently while lyrics are on; this does not imply
+  // repeatedly writing native position snapshots.
   // Keep this timer separate so toggling lyrics never rebinds/reset metadata,
   // artwork, or the audio-session carrier.
   useEffect(() => {
     if (!state.enabled || !navigator.mediaSession) return;
     const interval = state.isPlaying && systemLyricsActive ? 100 : 1000;
     const timer = window.setInterval(() => {
-      // Catch up to the heard line if its boundary callback was delayed. When
-      // it changes, the callback below forces one position publication first.
-      lyricUpdates.current?.refresh();
+      // Catch up to the heard line if its boundary callback was delayed.
+      lyricUpdates.current?.refresh(true);
       positionUpdates.current?.update(stateRef.current);
     }, interval);
     return () => window.clearInterval(timer);
@@ -108,19 +108,20 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
       // Preserve the live lyric and metadata object while the cover arrives.
       if (metadata) {
         metadata.artwork = [image];
-        positionUpdates.current?.update(stateRef.current, true);
       }
     }).catch(() => { /* Unsupported covers must not interrupt music or publish the original large image. */ });
     return () => controller.abort();
   }, [state.enabled, state.artwork]);
 
   useEffect(() => {
+    systemLyricsDiagnostics.reset(state.enabled && state.systemLyricsEnabled !== false && !!state.lyrics?.length);
+  }, [state.enabled, state.trackId, state.systemLyricsEnabled, state.lyrics]);
+
+  useEffect(() => {
     const metadata = navigator.mediaSession?.metadata;
     if (!state.enabled || !metadata) return;
     const updates = bindMediaSessionLyrics(metadata, state.systemLyricsEnabled === false ? [] : state.lyrics ?? [], () => controlsRef.current.getTime(), state.duration, state.systemLyricsEnabled !== false && state.isPlaying, document,
-      // Push the heard position with each changed lyric, even inside the normal
-      // heartbeat interval. Do not throttle this wakeup behind progress updates.
-      () => positionUpdates.current?.update(stateRef.current, true));
+      () => {}, sample => systemLyricsDiagnostics.record(sample));
     lyricUpdates.current = updates;
     const wake = () => updates.refresh();
     window.addEventListener("pageshow", wake);

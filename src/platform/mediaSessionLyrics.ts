@@ -21,15 +21,24 @@ export function mediaLyricArtist(lines: readonly MediaLyric[], time: number, dur
 /** Publish one lyric at a time through the existing Now Playing artist field.
  * This is metadata, not a Bluetooth lyrics protocol. Poll the audio clock even
  * when visual rendering is suspended; only write when the lyric changes. */
-export function bindMediaSessionLyrics(metadata: Pick<MediaMetadata, "artist">, lines: readonly MediaLyric[], getTime: () => number, duration: number, playing: boolean, events: EventTarget = document, onChange: () => void = () => {}) {
+export function bindMediaSessionLyrics(metadata: Pick<MediaMetadata, "artist">, lines: readonly MediaLyric[], getTime: () => number, duration: number, playing: boolean, events: EventTarget = document, onChange: () => void = () => {}, onCheck?: (sample: { gapMs: number; lateMs: number; skippedLines: number; hidden: boolean; changed: boolean }) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined, disposed = false;
-  const refresh = () => {
+  let lastIndex: number | undefined, lastCheck = performance.now();
+  const refresh = (continuous = false) => {
     if (disposed) return false;
     clearTimeout(timer);
     const time = getTime();
     const artist = mediaLyricArtist(lines, time, duration);
     const changed = metadata.artist !== artist;
     if (changed) { metadata.artist = artist; onChange(); }
+    const index = lyricIndex(lines, time), now = performance.now();
+    if (playing && lines.length) onCheck?.({
+      gapMs: continuous ? Math.max(0, now - lastCheck) : 0,
+      lateMs: continuous && lastIndex !== undefined && index > lastIndex ? Math.max(0, (time - lines[index].time) * 1000) : 0,
+      skippedLines: continuous && lastIndex !== undefined ? Math.max(0, index - lastIndex - 1) : 0,
+      hidden: (events as Document).visibilityState === "hidden", changed,
+    });
+    lastCheck = now; lastIndex = index;
     if (!playing || !lines.length) return changed;
     const next = lines[lyricIndex(lines, time) + 1]?.time ?? duration;
     // Timers can be delayed in the background. Re-read the real audio clock
@@ -40,7 +49,7 @@ export function bindMediaSessionLyrics(metadata: Pick<MediaMetadata, "artist">, 
     const delay = Number.isFinite(time) && next > time
       ? Math.min(MAX_LYRIC_CHECK_MS, Math.max(MIN_LYRIC_CHECK_MS, (next - time - .03) * 1000))
       : MAX_LYRIC_CHECK_MS;
-    timer = setTimeout(refresh, delay);
+    timer = setTimeout(() => refresh(true), delay);
     return changed;
   };
   const wake = () => refresh();
