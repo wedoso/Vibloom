@@ -1,6 +1,6 @@
 # Audio processing
 
-Vibloom processes audio locally in both the browser and desktop app. See the
+Vibloom processes audio locally in desktop browsers and the desktop app. See the
 [README](../README.md) for the listening workflow and
 [architecture](architecture.md) for module ownership.
 
@@ -52,10 +52,14 @@ repeated limiting can change the music's dynamics.
 
 ## Playback and resources
 
-Both platforms support nine slots. Only the audible source runs continuously;
-transitions start the next source on the same clock, crossfade and stop the old
-one. Cold versions decode on demand while current audio continues. Collapsed
-comparison cards release their waveform rendering after the layout transition.
+Desktop web and Electron support nine slots. The original and expanded comparison
+share a visible time scale. Shorter waveforms end at their own durations, and
+the other comparisons appear in compact rows below the expanded version. Only
+the audible source runs continuously. Switching starts the destination on the
+same clock, crossfades, and stops the old source. Cold versions decode on demand
+while current audio continues. Compact cards release their waveform rendering
+after the layout transition. The [mobile player](mobile-ui.md) compares A and B
+and imports B from an audio file.
 
 Decoded PCM has a 256 MiB soft LRU target. Original, audible, preview-return and
 fading sources are protected; processing inputs can increase residency. This is
@@ -64,9 +68,10 @@ a queue; live preview remains independent. Full Mastering's oversampling can
 allocate substantial additional memory.
 
 Inputs support mono / stereo, 8–96 kHz, up to 12 minutes and 128 MiB decoded PCM.
-**Clear** cancels comparison work and releases comparison files, buffers, download
-URLs and analyses, retaining the original and shared model weights. Closing a
-preview releases its graph; completing or cancelling worker jobs terminates them.
+**Clear** in Player's comparison toolbar cancels comparison work and releases
+comparison files, buffers, download URLs and analyses, retaining the original and
+shared model weights. Closing a preview releases its graph; completing or
+cancelling worker jobs terminates them.
 
 ## Validation
 
