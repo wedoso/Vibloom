@@ -2,6 +2,14 @@
 
 Notable changes to Vibloom are recorded here. Release entries summarize the changes shipped from `main`.
 
+## [1.14.4](https://github.com/wedoso/Vibloom/compare/v1.14.3...v1.14.4) (2026-12-01)
+
+- Align the desktop original and selected comparison waveforms on a shared time scale. Shorter versions show where audio ends, and the remaining versions fit beneath the selected one.
+- Show the song title at the top of Player, expand the desktop lyrics under the original waveform, and keep the active line centered when resizing or jumping to the first and last lines.
+- Adjust mobile volume directly in Listening options. Improve camera and dialog dismissal, keyboard focus, and compact lyric editing.
+- Update the system artist field independently of playback position when a timed lyric changes. Refresh position for transport changes and measured drift, and include private browser-side timing counters in playback diagnostics. iPhone lock-screen and in-car behavior still require device verification.
+- Keep layout stable as the update download fills, the desktop A/B selection moves, and the camera zoom percentage appears.
+
 ## [1.14.3](https://github.com/wedoso/Vibloom/compare/v1.14.2...v1.14.3) (2026-11-01)
 
 - Restore frequent system lyric publication and immediately synchronize playback position on each lyric change, including background recovery and system seeks. iPhone lock-screen and car behavior still require device verification.

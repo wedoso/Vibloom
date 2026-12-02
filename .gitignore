@@ -39,6 +39,8 @@ yarn-error.log*
 /work/
 # Generated design-tool context stays local.
 /.superdesign/
+/.impeccable/critique/
+/.impeccable/hook.cache.json
 
 /.cache/
 

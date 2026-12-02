@@ -26,6 +26,8 @@ Local File(s)
 
 `src/LibraryApp.tsx` owns the persistent Player/Library shell and coordinates the library, queue, import flow, and sheets. `src/audio/SynchronizedAudioEngine.ts` owns the single Web Audio clock, decoded A/B buffers, source scheduling, gains, seeking, and lifecycle independently from React. Browser persistence lives behind `src/platform/libraryPlatform.ts`, with the IndexedDB/OPFS implementation in `src/platform/browserLibraryPlatform.ts`; desktop packaging can provide the same contract without changing player UI. `src/lrc.ts` decodes and parses optional lyrics. `src/audioVisual.ts` samples the audible analyser. `src/Live2DStage.tsx` consumes the latest features through a ref so the render loop does not require React state updates at 60 fps.
 
+`src/library/PlayerWorkspace.tsx` renders the desktop console, waveform cards and comparison actions. `LibraryWorkspace` renders the collection views. The shell passes playback state and commands into these surfaces and keeps the stage and transport mounted. Shared library dialogs manage native modal focus and Escape. `src/mobile/MobileListeningOptions.tsx` and `MobileComparisonSheet.tsx` render the dedicated mobile panels using the mobile library's session and playback controls.
+
 ## Optional LRC timeline
 
 - One optional lyric timeline belongs to each library track and remains synchronized when the user switches Audio A/B.
@@ -38,14 +40,13 @@ Local File(s)
 
 ## Audio clock and A/B behavior
 
-- The landing page accepts one Track A file through a single invitation integrated into Hiyori's stage. The same surface contains the file-picker action and drag/drop hint; a compact player-side action requests Track B, so neither a duplicate homepage uploader nor an empty comparison panel competes with the primary listening path.
-- Before B is requested, React renders only Track A's score note and waveform. Requesting B immediately changes the score strip to equal A/B portions; the B waveform and source selector then share the same state boundary.
+- The landing page uses one import surface for audio files, folders and matching lyrics. In Player, Add comparison imports the next available version. The comparison toolbar and version stack appear when a comparison exists.
 - The library player supports nine stable slots. Only the audible BufferSource runs; switching starts the destination at the shared clock’s offset, crossfades for 18 ms, then stops the previous source. Known durations stay available when inactive PCM is evicted; the longest version defines the timeline. The original and audible source stay warm, while an LRU cache targets 256 MiB of decoded PCM. In-flight processing inputs can temporarily add residency; files, renderer textures and DSP scratch are separate. There is no periodic `currentTime` correction loop.
 - Unfinished fading sources retain their PCM until `onended` disconnects them and retries LRU eviction. Rapid returns reuse an aligned source and replace its scheduled stop; gain automation holds its current value, and every interrupted fade receives the new end time. This prevents eviction or an obsolete scheduled stop from cutting off an audible transition. Cold decoding runs without pausing the existing source.
-- Multiple comparison cards expand only the selected version. A CSS grid transition hides the body, then unmounts waveform controls/bars after 280 ms; original selection preserves the last expanded comparison. The original and selected waveform remain available for seeking. Existing bar elements are memoized independently of the playhead.
+- The expanded comparison leads the version stack and aligns with the original in wide windows. A CSS grid transition hides compact card bodies, then unmounts their waveform controls and bars. Selecting the original preserves the last expanded comparison. Bar elements are memoized independently of the playhead.
 - Album row moves modify only that album’s ordered `trackIds`, preserving search-hidden songs. The persisted order drives subsequent Play all queues; moving rows does not mutate the current playback queue or another album.
 - Selecting or restoring the current track decodes it against a suspended audio graph before playback, so the 144-column waveform is ready while paused. The same decoded buffer is handed to playback, avoiding a second decode and its associated CPU/memory spike.
-- The two waveforms are visual evidence only. The persistent bottom transport is the sole seek/play control and switches to millisecond readouts while B is present.
+- `PrecisionWaveform` uses the longest timeline for the scale, cursor and fill. Its seek hit region and accessible range end at the source's duration. The persistent transport keeps full-timeline seeking and uses millisecond readouts while comparisons are present.
 - Queue playback and focused comparison use the same scheduled `AudioContext.currentTime` reference for decoded AudioBuffers.
 - Switching tracks changes gain only. It never seeks, changes playback rate, or restarts the clock.
 - An 18 ms crossfade prevents clicks while preserving comparison timing.
@@ -246,6 +247,7 @@ The paused state is intentionally quiet, not a frozen bitmap. Natural secondary 
 - Automatic camera motion follows phrase-scale energy, never individual onsets.
 - Entering the player begins on an upper-body close-up. Mouse-wheel input locks manual framing; the Director control resumes automatic framing.
 - Manual framing uses a piecewise render curve: Wide is a larger full-body preset, 162% retains the visible feet, Portrait returns to the authored close-up, and zoom above Portrait adds stronger downward title-safe compensation through the 235% maximum.
+- The transient zoom readout keeps a fixed layout size and uses opacity for its reveal. The desktop download fill and active track highlight animate with transforms to keep their layout dimensions fixed.
 - Pausing holds the current automatic shot.
 
 ## Focus-mode transition

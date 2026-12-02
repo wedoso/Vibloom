@@ -91,8 +91,10 @@ packaging remain available.
 
 If the token is unavailable, prepare the version, lockfile, manifest, and changelog
 in a reviewed PR. After its checks pass and it is merged, push the matching `v*`
-tag at the merge commit. The tagged desktop workflow builds and publishes the
-release; verify every installer and update-metadata file before calling it complete.
+tag at the merge commit. The tag starts desktop packaging and release publication.
+The push to `main` deploys the web build separately. Verify the macOS ARM64 and
+Intel installers, the Windows installer, and both updater metadata files on the
+published release.
 
 Using this token is important because the repository's default `GITHUB_TOKEN`
 cannot create pull requests under the current repository security settings, and
