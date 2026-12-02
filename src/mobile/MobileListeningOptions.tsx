@@ -3,12 +3,13 @@ import type { LibrarySession } from "../domain/library";
 import MobileSheet from "./MobileSheet";
 
 type ListeningPreferences = Pick<LibrarySession, "shuffle" | "repeat" | "systemLyricsEnabled">;
-type ListeningPanel = "volume" | "versions" | "words";
+type ListeningPanel = "versions" | "words";
 
 type Props = {
-  preferences: ListeningPreferences;
+  preferences: ListeningPreferences & Pick<LibrarySession, "volume">;
   focused: boolean;
   onChange: (patch: Partial<ListeningPreferences>) => void;
+  onVolumeChange: (volume: number) => void;
   onFocusToggle: () => void;
   onOpen: (panel: ListeningPanel) => void;
   onClose: () => void;
@@ -16,8 +17,9 @@ type Props = {
 
 const nextRepeat: Record<LibrarySession["repeat"], LibrarySession["repeat"]> = { off: "all", all: "one", one: "off" };
 
-export default function MobileListeningOptions({ preferences, focused, onChange, onFocusToggle, onOpen, onClose }: Props) {
-  const { shuffle, repeat, systemLyricsEnabled } = preferences;
+export default function MobileListeningOptions({ preferences, focused, onChange, onVolumeChange, onFocusToggle, onOpen, onClose }: Props) {
+  const { shuffle, repeat, systemLyricsEnabled, volume } = preferences;
+  const volumePercent = `${Math.round(volume * 100)}%`;
 
   return <MobileSheet title="Listening options" className="m-listening-options" onClose={onClose}>
     <section className="m-listening-group m-listening-playback" aria-labelledby="m-listening-playback">
@@ -28,7 +30,11 @@ export default function MobileListeningOptions({ preferences, focused, onChange,
           {repeat === "one" ? <Repeat1 size={18} /> : <Repeat size={18} />}Repeat · {repeat}
         </button>
       </div>
-      <button className="m-menu-action" aria-label="Adjust volume" onClick={() => onOpen("volume")}><Volume2 size={19} />Volume</button>
+      <label className="m-listening-volume">
+        <span><Volume2 size={19} aria-hidden="true" />Volume</span>
+        <input aria-label="Volume" aria-valuetext={volumePercent} type="range" min="0" max="1" step="0.01" value={volume} onChange={event => onVolumeChange(Number(event.currentTarget.value))} />
+        <span aria-hidden="true">{volumePercent}</span>
+      </label>
       <button className="m-menu-action" aria-pressed={focused} onClick={onFocusToggle}>
         {focused ? <Minimize2 size={19} /> : <Maximize2 size={19} />}{focused ? "Exit focus mode" : "Focus mode"}
       </button>

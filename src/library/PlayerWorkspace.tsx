@@ -53,6 +53,10 @@ export default function PlayerWorkspace({
   const { jobsSnapshot, activeKey, singingKeys, playback: vocalPlayback } = vocals;
   const transformJobs = Object.values(comparisons.jobs);
   const hasComparisons = comparisonSlots.length > 0;
+  const pairedTimeline = hasComparisons && timelineDuration > 0 ? timelineDuration : undefined;
+  const expandedSlot = comparisonSlots.find(slot => slot.slot === expandedComparison) ?? comparisonSlots[0];
+  const orderedSlots = expandedSlot ? [expandedSlot, ...comparisonSlots.filter(slot => slot !== expandedSlot)] : [];
+  const trackTitle = currentTrack ? trackDisplayName(currentTrack.name) : "Player";
 
   function cardTools(source: number, ready: boolean) {
     const key = currentTrack ? vocalJobKey(currentTrack, source) : "";
@@ -122,11 +126,15 @@ export default function PlayerWorkspace({
   return (
     <div className="player-console">
       <div className="console-heading">
-        <div><p>PLAYBACK CONSOLE</p><h1>Hear every<br /><em>difference.</em></h1></div>
-        <span className="engine-status"><i /> Local audio engine</span>
+        <h1 title={trackTitle}>{trackTitle}</h1>
+        {unavailableCount > 0 && <div className="library-reconnect-banner"><FolderOpen size={17} /><span><strong>Some music needs to be reconnected.</strong><small>Your queue and order are still here.</small></span><button type="button" onClick={onReconnect}>Reconnect</button></div>}
       </div>
-      {unavailableCount > 0 && <div className="library-reconnect-banner"><FolderOpen size={17} /><span><strong>Some music needs to be reconnected.</strong><small>Your queue and order are still here.</small></span><button type="button" onClick={onReconnect}>Reconnect</button></div>}
-      <div className={`comparison-deck ${hasComparisons ? "has-version-b" : "is-solo"}`}>
+      {hasComparisons && <div className="comparison-stack-actions" role="group" aria-label="Manage comparison tracks">
+        <span>{comparisonSlots.length + 1} / 9 tracks</span>
+        {comparisonSlots.length < 8 && addComparison}
+        <ToolButton aria-label="Clear all comparisons" title="Clear comparisons · Remove tracks 2–9 and their local audio" disabled={comparisons.clearing} onClick={onClearComparisons}><Trash2 size={12} />{comparisons.clearing ? "Clearing…" : "Clear"}</ToolButton>
+      </div>}
+      <div className={`comparison-deck ${hasComparisons ? "has-version-b" : "is-solo"} ${comparisonSlots.length >= 6 ? "has-many-tracks" : ""}`}>
         <div className="version-a-zone">
           <article className={`waveform-card version-a ${activeSource === 0 ? "is-active" : ""}`} data-track-number="1">
             <div className="waveform-card-heading">
@@ -134,7 +142,7 @@ export default function PlayerWorkspace({
               <div><small>ORIGINAL</small><strong>{currentTrack ? trackDisplayName(currentTrack.name) : "Choose a track"}</strong></div>
               <span className="waveform-card-tools">{formatTime(primaryDuration)}</span>
             </div>
-            <PrecisionWaveform {...waveform} peaks={primaryPeaks} currentTime={currentTime} duration={primaryDuration} label="Track 1" source={0} />
+            <PrecisionWaveform {...waveform} peaks={primaryPeaks} currentTime={currentTime} duration={primaryDuration} timelineDuration={pairedTimeline} label="Track 1" source={0} />
             <div className="waveform-card-foot">
               {cardTools(0, !!currentTrack && !loadingOriginal && !!primaryPeaks.length)}
               {cardVocalStatus(0)}
@@ -145,11 +153,9 @@ export default function PlayerWorkspace({
           {!hasComparisons && <aside className="solo-track-context" aria-label="Solo track details"><span>SOLO MASTER</span><strong>{formatTime(Math.max(0, primaryDuration - currentTime))}</strong><small>remaining</small><i /><p>Drag the waveform<br />to seek</p></aside>}
           {!hasComparisons && addComparison}
         </div>
-        <div className="center-stage-reserve" aria-hidden="true" />
-        <div className={`comparison-versions ${comparisonSlots.length > 1 ? "has-multiple-tracks" : ""} ${comparisonSlots.length >= 6 ? "has-many-tracks" : ""}`} aria-label="Comparison tracks">
-          {hasComparisons && <div className="comparison-stack-actions"><span>{comparisonSlots.length + 1} / 9 tracks</span><ToolButton aria-label="Clear all comparisons" title="Clear comparisons · Remove tracks 2–9 and their local audio" disabled={comparisons.clearing} onClick={onClearComparisons}><Trash2 size={12} />{comparisons.clearing ? "Clearing…" : "Clear"}</ToolButton></div>}
-          {comparisonSlots.map(slot => {
-            const expanded = comparisonSlots.length === 1 || expandedComparison === slot.slot;
+        {hasComparisons && <div className="comparison-versions" aria-label="Comparison tracks">
+          {orderedSlots.map(slot => {
+            const expanded = slot === expandedSlot;
             const source = slot.slot;
             const number = source + 1;
             const selected = activeSource === source;
@@ -186,7 +192,7 @@ export default function PlayerWorkspace({
                 <ComparisonActions number={number} ready={ready} onDownload={() => void comparisons.download(source)} onReplace={() => onPickComparison(source)} onRemove={() => void comparisons.remove(source)} />
               </div>
               <ComparisonCardBody expanded={expanded}>
-                <PrecisionWaveform {...waveform} peaks={slot.peaks ?? []} currentTime={expanded ? currentTime : 0} duration={slot.duration} label={`Track ${number}`} source={source} />
+                <PrecisionWaveform {...waveform} peaks={slot.peaks ?? []} currentTime={expanded ? currentTime : 0} duration={slot.duration} timelineDuration={pairedTimeline} label={`Track ${number}`} source={source} />
                 {Math.abs(primaryDuration - slot.duration) > .05 && <div className="comparison-duration-alert"><strong>Different lengths</strong><span>Shared timeline: {formatTime(timelineDuration, true)}</span></div>}
               </ComparisonCardBody>
               <div className="waveform-card-foot">
@@ -197,14 +203,13 @@ export default function PlayerWorkspace({
               {cardProgress(source)}
             </article>;
           })}
-          {hasComparisons && comparisonSlots.length < 8 && addComparison}
-        </div>
-      </div>
-      <div className="console-footer">
-        {endedAt !== null && <div className="comparison-status-lane" aria-live="polite">
-          <div className="comparison-ended-alert">Track {activeSource + 1} ended at {formatTime(endedAt, true)}. Switch source to hear the remaining audio.</div>
         </div>}
-        <div className="console-lower">{lyrics}<button className="open-library-button" type="button" onClick={onOpenLibrary}><Library size={16} /> Browse {trackCount} tracks</button></div>
+        <div className="console-footer">
+          {endedAt !== null && <div className="comparison-status-lane" aria-live="polite">
+            <div className="comparison-ended-alert">Track {activeSource + 1} ended at {formatTime(endedAt, true)}. Switch source to hear the remaining audio.</div>
+          </div>}
+          <div className="console-lower">{lyrics}<button className="open-library-button" type="button" onClick={onOpenLibrary}><Library size={16} /> Browse {trackCount} tracks</button></div>
+        </div>
       </div>
     </div>
   );

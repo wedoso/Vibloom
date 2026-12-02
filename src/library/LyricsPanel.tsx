@@ -28,17 +28,42 @@ export default function LyricsPanel({ lines, currentTime, fileName, activeSource
   });
 
   useEffect(() => {
-    if (activeIndex < 0) return;
     const viewport = viewportRef.current;
-    const line = lineRefs.current[activeIndex];
+    const line = lineRefs.current[variant === "console" ? Math.max(0, activeIndex) : activeIndex];
     if (!viewport || !line) return;
-    const viewportBounds = viewport.getBoundingClientRect();
-    const lineBounds = line.getBoundingClientRect();
-    viewport.scrollTo({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      top: viewport.scrollTop + lineBounds.top - viewportBounds.top - viewport.clientHeight / 2 + lineBounds.height / 2,
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const centerLine = (behavior: ScrollBehavior) => {
+      const viewportBounds = viewport.getBoundingClientRect();
+      const lineBounds = line.getBoundingClientRect();
+      viewport.scrollTo({ behavior, top: viewport.scrollTop + lineBounds.top - viewportBounds.top + (lineBounds.height - viewportBounds.height) / 2 });
+    };
+    const behavior = reducedMotion ? "instant" : "smooth";
+    const list = line.parentElement;
+    if (variant !== "console" || !list) {
+      centerLine(behavior);
+      return;
+    }
+    const frame = requestAnimationFrame(() => centerLine(behavior));
+    let width = viewport.clientWidth;
+    let height = viewport.clientHeight;
+    let listHeight = list.offsetHeight;
+    let lineHeight = line.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      if (width === viewport.clientWidth && height === viewport.clientHeight && listHeight === list.offsetHeight && lineHeight === line.offsetHeight) return;
+      width = viewport.clientWidth;
+      height = viewport.clientHeight;
+      listHeight = list.offsetHeight;
+      lineHeight = line.offsetHeight;
+      centerLine("instant");
     });
-  }, [activeIndex]);
+    observer.observe(viewport);
+    observer.observe(list);
+    observer.observe(line);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [activeIndex, lines, variant]);
 
   const toolbar = <LyricsToolbar fileName={fileName} untimed={!lines.length} focus={variant === "focus"} lrcError={validateLyricTiming(timing ?? lines)} onEdit={onTiming} onReplace={onAttachLyrics} onRemove={onRemoveLyrics} onExport={onExport} />;
   if (!lines.length && timing !== undefined) {

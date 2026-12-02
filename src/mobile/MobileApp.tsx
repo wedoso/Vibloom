@@ -1,7 +1,7 @@
 import OfflineStatus from "../platform/OfflineStatus";
 import PlaybackHelp from "../platform/PlaybackHelp";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Database, FileAudio, FileText, FolderOpen, Headphones, Library, ListMusic, MoreHorizontal, Music2, Play, Plus, Minimize2, ScanFace, Search, Menu, MicVocal, ShieldCheck, Shuffle, SlidersHorizontal, Trash2, Upload, Volume2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Database, FileAudio, FileText, FolderOpen, Headphones, Library, ListMusic, MoreHorizontal, Music2, Play, Plus, Minimize2, ScanFace, Search, Menu, MicVocal, ShieldCheck, Shuffle, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 import BrandMark from "../BrandMark";
 import RenderGroups from "../library/RenderGroups";
 import { LibraryIcon, LibraryIcons } from "../library/LibraryIcons";
@@ -30,7 +30,7 @@ import "./editorial.css";
 import "./listening-panels.css";
 
 type Page = "library" | "player";
-type Panel = { kind: "vocals"; id?: string } | { kind: "import" | "queue" | "clear" | "lyrics" | "words" | "volume" | "room" | "navigation" | "storage" | "companion" | "clear-cache" | "clear-queue" } | { kind: "track" | "remove"; id: string } | MobileComparisonView | { kind: "album"; album?: LibraryAlbum } | null;
+type Panel = { kind: "vocals"; id?: string } | { kind: "import" | "queue" | "clear" | "lyrics" | "words" | "room" | "navigation" | "storage" | "companion" | "clear-cache" | "clear-queue" } | { kind: "track" | "remove"; id: string } | MobileComparisonView | { kind: "album"; album?: LibraryAlbum } | null;
 const sizeLabel = (bytes: number) => bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 const trackName = (track: { name: string }) => trackDisplayName(track.name);
 
@@ -217,11 +217,11 @@ export default function MobileApp() {
       preferences={library.session}
       focused={focus && roomPage}
       onChange={library.patchSession}
+      onVolumeChange={library.setVolume}
       onFocusToggle={toggleFocus}
       onOpen={kind => setPanel({ kind })}
       onClose={close}
     />}
-    {panel?.kind === "volume" && <MobileSheet title="Volume" onClose={close}>            <label className="m-volume"><Volume2 size={17} /><input aria-label="Volume" type="range" min="0" max="1" step="0.01" value={library.session.volume} onChange={event => library.setVolume(Number(event.target.value))} /></label></MobileSheet>}
     {panel?.kind === "words" && library.current && <MobileSheet title="Words, in time" onClose={close}><MobileLyrics key={library.current.id} expanded library={library} onAttach={() => pickLyrics(library.current!.id)} onEdit={() => setPanel({ kind: "lyrics" })} /></MobileSheet>}
     {panel?.kind === "lyrics" && library.current && <MobileLyricsEditor key={`lyrics-editor-${library.current.id}`} library={library} onClose={close} />}
     {panel?.kind === "storage" && <MobileSheet title="Keep what matters." side onClose={close}>        <div className="m-settings-card"><label className="m-setting-row"><span><strong>Keep imported music</strong><small>Cache future imports for your next visit.</small></span><input type="checkbox" role="switch" checked={library.session.cacheEnabled} onChange={event => library.patchSession({ cacheEnabled: event.target.checked })} /></label><div className="m-setting-row"><span>Cached mobile audio</span><strong>{sizeLabel(library.tracks.filter(track => track.persistence === "cached").reduce((sum, track) => sum + track.size + comparisonsOf(track).filter(item => item.persistence === "cached").reduce((bytes, item) => bytes + item.size, 0), 0))}</strong></div><div className="m-setting-row"><span>Browser storage usage<small>Shared by this website’s entries.</small></span><strong>{sizeLabel(library.storage.usage)}</strong></div><button className="m-setting-row m-setting-action" onClick={() => { void library.platform.storage.requestPersistence().then(() => library.refreshStorage()).catch(() => library.setMessage("Persistent storage is unavailable in this browser.")); }}><span>Request persistent storage<small>{library.storage.persistent ? "Granted by this browser" : "Your browser decides whether to grant it."}</small></span><Database size={19} /></button></div>

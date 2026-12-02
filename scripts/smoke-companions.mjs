@@ -206,8 +206,20 @@ async function smoke() {
 
     await click('[title="Toggle automatic phrase-level framing"]');
     assert.equal(await run(`document.querySelector('[title="Toggle automatic phrase-level framing"]').getAttribute('aria-pressed')`), "true");
+    const cameraBounds = () => run(`Array.from(document.querySelectorAll('.camera-capsule, .camera-capsule button, .camera-zoom'), node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return [x, y, width, height];
+    })`);
+    const beforeZoom = await cameraBounds();
     await run(`document.querySelector('.live2d-host').dispatchEvent(new WheelEvent('wheel', { deltaY: -60, bubbles: true, cancelable: true }));`);
     assert.equal(await run(`document.querySelector('[title="Toggle automatic phrase-level framing"]').getAttribute('aria-pressed')`), "false");
+    await waitFor(`(() => {
+      const readout = document.querySelector('.camera-zoom.is-visible');
+      return readout?.textContent.endsWith('%') && Number(getComputedStyle(readout).opacity) > .98;
+    })()`, "camera zoom readout fades in");
+    assert.deepEqual(await cameraBounds(), beforeZoom, "showing zoom leaves the camera controls in place");
+    await waitFor(`getComputedStyle(document.querySelector('.camera-zoom')).visibility === 'hidden'`, "camera zoom readout fades out");
+    assert.deepEqual(await cameraBounds(), beforeZoom, "hiding zoom leaves the camera controls in place");
     await click('[aria-label="Wide full-body framing"]');
     await delay(700);
     await capture("hong-xi-wide");
