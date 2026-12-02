@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, Download, MoreHorizontal, Pause, Pencil, Play, Plus, Timer, Trash2, Undo2 } from "lucide-react";
-import { formatLrcTime, serializeLrc, serializeTxt, type LyricTimingLine } from "../lrc";
+import { formatLrcTime, serializeLrc, serializeTxt, validateLyricTiming, type LyricTimingLine } from "../lrc";
+import { librarySaveMessage } from "../platform/indexedLibraryRepository";
 import type { MobileLibrary } from "./useMobileLibrary";
 import { MobileDirectSeek } from "./MobileTransport";
 import MobileSheet from "./MobileSheet";
@@ -18,9 +19,14 @@ export default function MobileLyricsEditor({ library, onClose }: { library: Mobi
   });
   const [editing, setEditing] = useState(false), [more, setMore] = useState(false), [discard, setDiscard] = useState(false);
   const [history, setHistory] = useState<EditSnapshot[]>([]), [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const lyricIds = useId();
   const list = useRef<HTMLDivElement>(null), rows = useRef<Array<HTMLDivElement | null>>([]), textarea = useRef<HTMLTextAreaElement>(null);
   const dirty = useMemo(() => JSON.stringify(lines) !== original, [lines, original]);
   const timed = lines.filter(line => line.time !== null).length;
+  const untimed = lines.length - timed;
+  const validation = validateLyricTiming(lines);
+  const timingHint = !lines.length ? "" : untimed ? `${untimed} ${untimed === 1 ? "line needs" : "lines need"} a timestamp to sync.` : validation;
   const change = (next: LyricTimingLine[], nextSelected = selected) => {
     setHistory(items => [...items.slice(-29), { lines, selected }]);
     setLines(next); setSelected(nextSelected); setError(""); setDiscard(false);
@@ -42,21 +48,38 @@ export default function MobileLyricsEditor({ library, onClose }: { library: Mobi
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [selected, editing, lines.length]);
   useEffect(() => { if (editing) textarea.current?.focus({ preventScroll: true }); }, [editing, selected]);
-  const save = (download: boolean, format: "lrc" | "txt" = "lrc") => {
+  const download = (format: "lrc" | "txt") => {
     setMore(false);
     try {
       const text = format === "txt" ? serializeTxt(lines) : serializeLrc(lines, track.lyricMetadata);
-      if (download) {
-        const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-        const anchor = document.createElement("a"); anchor.href = url; anchor.download = (track.lyricsFileName || track.name).replace(/\.[^.]+$/u, "") + `.${format}`;
-        document.body.appendChild(anchor); anchor.click(); anchor.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      } else {
-        library.patchTracks(items => items.map(item => item.id === track.id ? { ...item, lyrics: lines.map(line => ({ time: line.time!, text: line.text })), lyricTiming: undefined } : item)); onClose();
-      }
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Check the lyric timestamps."); }
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = (track.lyricsFileName || track.name).replace(/\.[^.]+$/u, "") + `.${format}`;
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not export lyrics."); }
   };
-  const close = () => { if (dirty) { setMore(false); setDiscard(true); } else onClose(); };
+  const save = async () => {
+    setMore(false);
+    setError("");
+    setSaving(true);
+    try {
+      if (validation) {
+        await library.saveTrackLyrics(track.id, { lyricTiming: lines });
+      } else {
+        const lyrics = lines.flatMap(({ text, time }) => time === null ? [] : [{ time, text }]);
+        await library.saveTrackLyrics(track.id, { lyrics, lyricTiming: undefined });
+      }
+      onClose();
+      library.setMessage(validation ? "Lyric draft saved." : "Synced lyrics saved.");
+    } catch (reason) {
+      setError(librarySaveMessage(reason, "Could not save lyrics. Try again."));
+      setSaving(false);
+    }
+  };
+  const close = () => {
+    if (saving) return;
+    if (dirty) { setMore(false); setDiscard(true); } else onClose();
+  };
   const stamp = () => {
     if (!lines[selected]) return;
     change(lines.map((line, index) => index === selected ? { ...line, time: Math.round(library.time * 1000) / 1000 } : line), Math.min(selected + 1, lines.length - 1));
@@ -68,10 +91,10 @@ export default function MobileLyricsEditor({ library, onClose }: { library: Mobi
       <MobileDirectSeek library={library} />
     </div>
     <div className="m-lyrics-editor-caption"><span>Tap a line · stamp its time</span><output aria-label="Timed lyric lines">{timed}/{lines.length} timed</output></div>
-    <div className="m-lyrics-editor-list" ref={list} aria-label="Lyric lines">
+    <div className="m-lyrics-editor-list" ref={list} aria-label="Lyric lines" inert={saving}>
       {lines.map((line, index) => <div ref={node => { rows.current[index] = node; }} className={`m-lyrics-editor-row ${selected === index ? "is-selected" : ""}`} key={index}>
         <div className="m-lyrics-editor-line">
-          <button className="m-lyrics-editor-select" aria-label={`Select lyric line ${index + 1}`} aria-pressed={selected === index} onClick={() => { setSelected(index); setEditing(false); setMore(false); }}><time>{line.time === null ? "— — : — —" : formatLrcTime(line.time)}</time><span>{line.text || "New lyric line"}</span></button>
+          <button className="m-lyrics-editor-select" aria-label={`Select lyric line ${index + 1}`} aria-describedby={`${lyricIds}-time-${index} ${lyricIds}-line-${index}`} aria-pressed={selected === index} onClick={() => { setSelected(index); setEditing(false); setMore(false); }}><span className="m-lyric-line-time" id={`${lyricIds}-time-${index}`}>{line.time === null ? "Untimed" : formatLrcTime(line.time)}</span><span id={`${lyricIds}-line-${index}`}>{line.text || "New lyric line"}</span></button>
           <button className="m-icon" aria-label={`Edit lyric line ${index + 1}`} aria-expanded={selected === index && editing} onClick={() => { setSelected(index); setEditing(selected === index ? !editing : true); setMore(false); }}><Pencil size={16} /></button>
         </div>
         {selected === index && editing && <div className="m-lyrics-editor-fields">
@@ -81,11 +104,12 @@ export default function MobileLyricsEditor({ library, onClose }: { library: Mobi
       </div>)}
       {!lines.length && <p className="m-muted">Add your first lyric line from the actions menu.</p>}
     </div>
-    <div className="m-lyrics-editor-bottom">
+    <div className="m-lyrics-editor-bottom" aria-busy={saving}>
       {error && <p className="m-error" role="alert">{error}</p>}
       {discard ? <div className="m-lyrics-discard"><span>Discard unsaved edits?</span><button className="m-button" onClick={() => setDiscard(false)}>Keep editing</button><button className="m-button m-danger" onClick={onClose}>Discard</button></div> : <>
-        {more && <div className="m-lyrics-actions" aria-label="Lyric actions"><button className="m-menu-action" onClick={() => { const index = lines.length ? selected + 1 : 0; change([...lines.slice(0, index), { time: null, text: "" }, ...lines.slice(index)], index); setMore(false); setEditing(true); }}><Plus size={18} />Add line</button><button className="m-menu-action" disabled={!history.length} onClick={undo}><Undo2 size={18} />Undo last edit</button><button className="m-menu-action" disabled={!lines.length} onClick={() => save(true, "txt")}><Download size={18} />Export TXT</button><button className="m-menu-action" disabled={!lines.length} onClick={() => save(true)}><Download size={18} />Export LRC</button></div>}
-        <div className="m-lyrics-editor-controls"><button className="m-icon m-bordered" aria-label="More lyric actions" aria-expanded={more} onClick={() => setMore(value => !value)}><MoreHorizontal size={21} /></button><button className="m-button" aria-label={`Stamp line ${selected + 1} and select next`} disabled={!lines.length || !!library.busy} onClick={stamp}><Timer size={17} /><span>{selected === lines.length - 1 ? "Stamp last line" : "Stamp & next"}</span></button><button className="m-button m-primary" aria-label="Save lyrics" onClick={() => save(false)}>Save</button></div>
+        {more && <div className="m-lyrics-actions" aria-label="Lyric actions"><button className="m-menu-action" onClick={() => { const index = lines.length ? selected + 1 : 0; change([...lines.slice(0, index), { time: null, text: "" }, ...lines.slice(index)], index); setMore(false); setEditing(true); }}><Plus size={18} />Add line</button><button className="m-menu-action" disabled={!history.length} onClick={undo}><Undo2 size={18} />Undo last edit</button><button className="m-menu-action" disabled={!lines.length} onClick={() => download("txt")}><Download size={18} />Export TXT</button><button className="m-menu-action" disabled={!!validation} aria-describedby={timingHint ? "lyric-editor-timing-help" : undefined} onClick={() => download("lrc")}><Download size={18} />Export LRC</button></div>}
+        <p id="lyric-editor-timing-help" className="m-lyrics-timing-help" aria-live="polite">{timingHint}</p>
+        <div className="m-lyrics-editor-controls"><button className="m-icon m-bordered" aria-label="More lyric actions" aria-expanded={more} disabled={saving} onClick={() => setMore(value => !value)}><MoreHorizontal size={21} /></button><button className="m-button" aria-label={`Stamp line ${selected + 1} and select next`} disabled={saving || !lines.length || !!library.busy} onClick={stamp}><Timer size={17} /><span>{selected === lines.length - 1 ? "Stamp last line" : "Stamp & next"}</span></button><button className="m-button m-primary" disabled={saving || !lines.length} onClick={() => void save()}>{saving ? "Saving…" : validation ? "Save draft" : "Save synced lyrics"}</button></div>
       </>}
     </div>
   </MobileSheet>;

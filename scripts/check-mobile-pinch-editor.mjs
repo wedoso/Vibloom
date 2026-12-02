@@ -1,4 +1,4 @@
-/* global document, PointerEvent, getComputedStyle, innerWidth, window */
+/* global document, HTMLInputElement, PointerEvent, getComputedStyle, innerWidth, window */
 import { waveBytes } from './mobile-ui-fixtures.mjs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,6 +19,8 @@ for (const [engine,type] of Object.entries({chromium,webkit})) {
  await page.waitForFunction(()=>document.querySelector('.m-content')?.getAttribute('aria-busy')==='false');
  await page.locator('[data-picker="files"]').setInputFiles([root+'/compact-editor.wav',root+'/compact-editor.lrc']);
  await page.getByRole('button',{name:'Continue to library',exact:true}).click();
+ await page.getByRole('button',{name:'Open navigation',exact:true}).click();
+ await page.getByRole('button',{name:'Player',exact:true}).click();
  await page.waitForSelector('.live2d-stage[data-status="ready"]');
  await page.getByRole('button',{name:'Play',exact:true}).click();
  await page.getByRole('button',{name:'Pause',exact:true}).click();
@@ -49,25 +51,32 @@ for (const [engine,type] of Object.entries({chromium,webkit})) {
   await page.waitForFunction(t=>Math.abs(Number(document.querySelector('.live2d-stage').style.getPropertyValue('--camera-zoom'))-t)<.025,Math.min(4,current*1.5),{timeout:15000});
   assert.equal(await page.evaluate(()=>window.visualViewport.scale),1,'pinch must not zoom the page');
  }
- const open=async()=>{await page.getByRole('button',{name:'Listening options',exact:true}).click(); await page.getByRole('dialog').getByRole('button',{name:'Lyrics',exact:true}).click(); await page.getByRole('button',{name:'Edit lyric timing',exact:true}).click();};
+ const open=async()=>{await page.getByRole('button',{name:'Listening options',exact:true}).click(); await page.getByRole('dialog').getByRole('button',{name:'Open lyrics',exact:true}).click(); await page.getByRole('button',{name:'Edit lyric timing',exact:true}).click();};
  await open(); const dialog=page.getByRole('dialog'); assert.equal(await dialog.locator('textarea').count(),0);
  await dialog.getByRole('button',{name:'Edit lyric line 1',exact:true}).click(); await dialog.getByRole('textbox',{name:'Lyric line 1',exact:true}).fill('修改歌词 · compact editor');
  await dialog.getByRole('button',{name:'Done editing line',exact:true}).click();
  await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click();
  assert.match(await dialog.getByRole('button',{name:'Select lyric line 1',exact:true}).textContent(),/He-ya/);
  await dialog.getByRole('button',{name:'Edit lyric line 1',exact:true}).click(); await dialog.getByRole('textbox',{name:'Lyric line 1',exact:true}).fill('修改歌词 · compact editor');
- await dialog.getByRole('button',{name:'Save lyrics',exact:true}).click(); await open();
+ await dialog.getByRole('button',{name:'Save synced lyrics',exact:true}).click(); await dialog.waitFor({state:'hidden'}); await open();
  assert.equal(await page.locator('.m-playback-footer').count(),1,'save and reopen never duplicate transport');
  assert.match(await dialog.getByRole('button',{name:'Select lyric line 1',exact:true}).textContent(),/修改歌词/);
  await dialog.getByRole('button',{name:'Select lyric line 2',exact:true}).click();
- await dialog.getByRole('slider',{name:'Playback position',exact:true}).fill('4'); await page.waitForTimeout(250);
+ await dialog.getByRole('slider',{name:'Playback position',exact:true}).evaluate(input=>{
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'4');
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+ await page.waitForFunction(()=>document.querySelector('.m-lyrics-sheet .m-direct-seek output')?.textContent==='0:04');
  await dialog.getByRole('button',{name:'Stamp line 2 and select next',exact:true}).click();
  assert.equal(await dialog.getByRole('button',{name:'Select lyric line 3',exact:true}).getAttribute('aria-pressed'),'true');
  assert.match(await dialog.getByRole('button',{name:'Select lyric line 2',exact:true}).textContent(),/00:04/);
  await page.keyboard.press('Escape'); assert.ok(await dialog.isVisible()); await dialog.getByRole('button',{name:'Keep editing',exact:true}).click();
  await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); await dialog.getByRole('button',{name:'Add line',exact:true}).click(); assert.equal(await dialog.locator('textarea').count(),1);
- await dialog.getByRole('button',{name:'Save lyrics',exact:true}).click(); assert.ok(await dialog.getByRole('alert').isVisible());
- await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click();
+ assert.ok(await dialog.getByRole('button',{name:'Save draft',exact:true}).isEnabled());
+ assert.ok(await dialog.getByText('1 line needs a timestamp to sync.').isVisible());
+ await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click();
+ assert.ok(await dialog.getByRole('button',{name:'Export LRC',exact:true}).isDisabled());
+ await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click();
  await dialog.getByRole('button',{name:'Select lyric line 3',exact:true}).click();
  await dialog.getByRole('button',{name:'Play lyric preview',exact:true}).click();
  await page.waitForTimeout(150); await dialog.getByRole('button',{name:'Stamp line 3 and select next',exact:true}).click();
@@ -75,8 +84,10 @@ for (const [engine,type] of Object.entries({chromium,webkit})) {
  await dialog.getByRole('button',{name:'Pause lyric preview',exact:true}).click();
  await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click();
  await dialog.getByRole('button',{name:'Edit lyric line 1',exact:true}).click(); await dialog.getByRole('spinbutton',{name:'Time for line 1 in seconds',exact:true}).fill('20');
- await dialog.getByRole('button',{name:'Save lyrics',exact:true}).click(); assert.ok(await dialog.getByRole('alert').isVisible(),'time order validation');
- await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click();
+ assert.ok(await dialog.getByText(/Timestamps must follow the lyric order/).isVisible(),'time order validation');
+ await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click();
+ assert.ok(await dialog.getByRole('button',{name:'Export LRC',exact:true}).isDisabled());
+ await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click();
  await dialog.getByRole('button',{name:'Edit lyric line 4',exact:true}).click(); await dialog.getByRole('button',{name:'Delete lyric line 4',exact:true}).click(); assert.equal(await dialog.locator('.m-lyrics-editor-row').count(),3);
  await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); await dialog.getByRole('button',{name:'Undo last edit',exact:true}).click(); assert.equal(await dialog.locator('.m-lyrics-editor-row').count(),4);
  await dialog.getByRole('button',{name:'More lyric actions',exact:true}).click(); const download=page.waitForEvent('download'); await dialog.getByRole('button',{name:'Export LRC',exact:true}).click();

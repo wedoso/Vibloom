@@ -110,6 +110,16 @@ async function smoke() {
     await click('.update-actions .is-primary');
     await waitFor(`document.querySelector('.update-orb.is-downloading')`, "desktop download");
     assert.ok(await run(`document.querySelector('.update-notes').textContent.includes('In-app release notes')`));
+    const progressAt = percent => `(() => {
+      const fill = document.querySelector('.update-progress b');
+      const track = fill.parentElement;
+      return fill.offsetWidth === track.clientWidth
+        && Math.abs(fill.getBoundingClientRect().width / track.clientWidth - ${percent / 100}) < .01
+        && track.nextElementSibling.textContent === '${percent}%';
+    })()`;
+    await waitFor(progressAt(42), "download fill matches 42% with a fixed layout width");
+    await run(`window.__desktopEmit({status:'downloading',currentVersion:${JSON.stringify(installedVersion)},availableVersion:'2.0.0',progress:76})`);
+    await waitFor(progressAt(76), "download fill grows to 76% without changing layout width");
     await run(`window.__desktopEmit({status:'downloaded',currentVersion:${JSON.stringify(installedVersion)},availableVersion:'2.0.0'})`);
     await waitFor(`document.querySelector('.update-orb.is-downloaded')`, "desktop downloaded");
     assert.ok(await run(`document.querySelector('.update-notes').textContent.includes('In-app release notes')`));

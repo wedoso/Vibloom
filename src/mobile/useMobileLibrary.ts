@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readAudioFile } from "../audio/audioFiles";
 import { SynchronizedAudioEngine } from "../audio/SynchronizedAudioEngine";
-import { mobileComparisons } from "./comparison";
+import { mobileComparisons, mobileTrackLabel } from "./comparison";
 import { useComparisonWorkspace } from "../comparison/useComparisonWorkspace";
 import { trackDisplayName, albumForTrack, isVocalAnalysisReference, comparisonCacheKey, comparisonsOf, createShuffleBag, EMPTY_SESSION, makeTrackFingerprint, matchLyricFile, migrateLibrarySnapshot, withComparisons, type LibraryAlbum, type LibrarySession, type LibraryTrack } from "../domain/library";
-import { decodeLrc, parseLyricsFile } from "../lrc";
+import { decodeLrc, parseLyricsFile, type LyricLine, type LyricTimingLine } from "../lrc";
 import { useMediaSession } from "../platform/useMediaSession";
 import { bindPlaybackRecovery } from "../platform/playbackRecovery";
 import { PlaybackDiagnostics, playbackIssueFor, type PlaybackStage } from "../platform/playbackDiagnostics";
@@ -17,8 +17,9 @@ import type { LibraryPlatform, StorageState } from "../platform/libraryPlatform"
 
 const AUDIO_EXTENSIONS = /\.(mp3|wav|wave|m4a|aac|ogg|oga|flac|opus|webm|aiff|aif)$/iu;
 export const MOBILE_MAX_FILE_BYTES = 300 * 1024 * 1024;
+export const isMobileAudioFile = (file: File) => AUDIO_EXTENSIONS.test(file.name) || file.type.startsWith("audio/");
 const emptyStorage: StorageState = { usage: 0, quota: 0, persistent: false };
-export type MobileImportSummary = { accepted: number; reconnected: number; lyrics: number; ignored: number; errors: string[] };
+export type MobileImportSummary = { albumId: string; accepted: number; reconnected: number; lyrics: number; ignored: number; errors: string[] };
 
 export function useMobileLibrary(platform: LibraryPlatform = mobilePlatform) {
   useEffect(() => {
@@ -70,7 +71,7 @@ export function useMobileLibrary(platform: LibraryPlatform = mobilePlatform) {
   const readTracks = useCallback(() => tracksRef.current, []);
   const cacheEnabled = useCallback(() => sessionRef.current.cacheEnabled, []);
   const readComparisonRoot = useCallback(() => { const track = readRoot(); return track ? withComparisons(track, mobileComparisons(track)) : null; }, [readRoot]);
-  const workspace = useComparisonWorkspace({ rootId: session.currentTrackId, readRoot: readComparisonRoot, readTracks, patchTracks, engine, platform, cacheEnabled, onMessage: setMessage, onSelect: setSource, forgetVocals });
+  const workspace = useComparisonWorkspace({ rootId: session.currentTrackId, readRoot: readComparisonRoot, readTracks, patchTracks, engine, platform, cacheEnabled, onMessage: setMessage, onSelect: setSource, forgetVocals, trackLabel: mobileTrackLabel });
   const { reset: resetComparisons, clearFiles: clearComparisonFiles, ensureBuffer: ensureComparisonBuffer, preserveCachedFiles, updateCacheStatus } = workspace;
   const comparisonTarget = () => mobileComparisons(readRoot())[0]?.slot ?? 1;
   const comparisons = {
@@ -133,17 +134,30 @@ export function useMobileLibrary(platform: LibraryPlatform = mobilePlatform) {
     })();
     return () => { cancelled = true; };
   }, [platform, patchTracks, patchSession, refreshStorage]);
+  const saveLibrary = useCallback((update?: (items: LibraryTrack[]) => LibraryTrack[]) => {
+    const save = saveTail.current.then(async () => {
+      const tracks = tracksRef.current;
+      await platform.repository.save({ version: 3, tracks: update ? update(tracks) : tracks, albums, session: sessionRef.current });
+      if (update && mounted.current) patchTracks(update);
+    });
+    // A failed save is reported to its caller without blocking subsequent writes.
+    saveTail.current = save.catch(() => undefined);
+    return save;
+  }, [albums, patchTracks, platform]);
+
+  const saveTrackLyrics = useCallback((trackId: string, changes: { lyrics: LyricLine[]; lyricTiming?: undefined } | { lyricTiming: LyricTimingLine[] }) =>
+    saveLibrary(items => items.map(item => item.id === trackId ? { ...item, ...changes } : item)), [saveLibrary]);
+
   const fallbackSession = platform.repository.saveSession ? null : session;
   useEffect(() => {
     if (!ready) return;
     const timer = window.setTimeout(() => {
-      const snapshot = { version: 3 as const, tracks, albums, session: sessionRef.current };
-      saveTail.current = saveTail.current.then(() => platform.repository.save(snapshot)).catch(error => {
+      void saveLibrary().catch(error => {
         if (mounted.current && error?.name !== "AbortError") setMessage(librarySaveMessage(error, "This browser could not save your mobile library. Keep the source files to reconnect."));
       });
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [ready, tracks, albums, fallbackSession, platform]);
+  }, [ready, tracks, fallbackSession, saveLibrary]);
   useEffect(() => {
     if (!ready || !platform.repository.saveSession) return;
     const timer = window.setTimeout(() => {
@@ -301,9 +315,9 @@ export function useMobileLibrary(platform: LibraryPlatform = mobilePlatform) {
   const importFiles = useCallback(async (selected: File[], albumId = "") => {
     if (!selected.length || !ready || importLock.current) return;
     importLock.current = true; setImporting(true); setSummary(null);
-    const result: MobileImportSummary = { accepted: 0, reconnected: 0, lyrics: 0, ignored: 0, errors: [] };
+    const result: MobileImportSummary = { albumId, accepted: 0, reconnected: 0, lyrics: 0, ignored: 0, errors: [] };
     try {
-      const audio = selected.filter(file => AUDIO_EXTENSIONS.test(file.name) || file.type.startsWith("audio/"));
+      const audio = selected.filter(isMobileAudioFile);
       const lyrics = selected.filter(file => /\.(lrc|txt)$/iu.test(file.name)).map(file => ({ name: file.name, relativePath: file.webkitRelativePath || file.name, file }));
       result.ignored = selected.length - audio.length - lyrics.length;
       const updated = new Map(tracksRef.current.map(track => [track.id, track]));
@@ -388,6 +402,6 @@ export function useMobileLibrary(platform: LibraryPlatform = mobilePlatform) {
     finally { setBusy(""); await refreshStorage(); }
   }, [preserveCachedFiles, updateCacheStatus, platform, patchTracks, patchSession, refreshStorage, readRoot, cancelVocalJobs]);
   const setVolume = useCallback((volume: number) => { engine.setVolume(volume); patchSession({ volume }); }, [engine, patchSession]);
-  return { playbackDiagnostics, retryPlayback, vocals, platform, engine, tracks, albums, setAlbums, session, patchSession, patchTracks, ready, busy, importing, message, setMessage, summary, setSummary, playing, time, source, storage, refreshStorage, current, duration, comparisons, load, play, pause, seek, next, previous, importFiles, attachLyrics, playAll, removeTrack, clearLibrary, clearAudioCache, setVolume };
+  return { playbackDiagnostics, retryPlayback, vocals, platform, engine, tracks, albums, setAlbums, session, patchSession, patchTracks, ready, busy, importing, message, setMessage, summary, setSummary, playing, time, source, storage, refreshStorage, current, duration, comparisons, load, play, pause, seek, next, previous, importFiles, attachLyrics, saveTrackLyrics, playAll, removeTrack, clearLibrary, clearAudioCache, setVolume };
 }
 export type MobileLibrary = ReturnType<typeof useMobileLibrary>;

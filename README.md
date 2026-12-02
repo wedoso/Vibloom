@@ -11,7 +11,7 @@ A private music player for desktop and mobile browsers, macOS, and Windows. List
 ## Features
 
 - **Local library:** import music and matching LRC/TXT lyrics, organize albums with covers, search, manage the queue, and resume playback. Hold and drag to reorder mobile albums. Song titles hide track-number prefixes; storage controls manage cached audio and reconnect files.
-- **Synchronized comparison:** switch between the original and alternate versions at the same playback position. Desktop uses waveform cards with up to nine tracks; mobile offers a compact A/B view.
+- **Synchronized comparison:** switch between the original and alternate versions at the same playback position. Desktop aligns the original and selected version on a shared time scale and supports up to nine tracks. Mobile offers a compact A/B view.
 - **Audio processing on desktop:** preview EQ and mastering, apply Audio Repair presets, chain treatments into comparison tracks, and export WAV files. Desktop web and Electron share the processing implementation.
 - **Lyrics:** follow synchronized lyrics, open the editor directly from Player, and export LRC or plain TXT. TXT removes timestamps and metadata while retaining lyric lines and translations. Without lyrics, mobile Player gives more space to the companion while keeping an upload shortcut.
 - **Lock-screen / car lyrics (Beta):** a saved toggle in mobile Listening options publishes each timed lyric line in the system artist field while keeping the song title and cover. System progress updates are throttled and covers use a compact JPEG for better receiver compatibility. Display and background updates depend on the browser, OS, and Bluetooth receiver; iPhone/Tesla behavior needs device verification for each release.
@@ -20,7 +20,7 @@ A private music player for desktop and mobile browsers, macOS, and Windows. List
 - **Playback recovery and help:** bounded audio-device recovery prevents interrupted playback from waiting indefinitely. Persistent failure details offer retry/reconnect actions, with a private diagnostic report in Storage.
 - **Playback controls:** shuffle, repeat, volume, direct seeking, and system media controls. Installed apps check for updates automatically and retain manual checking. Background playback depends on the platform; macOS keeps playing when the app window closes.
 
-![Waveform cards with chained audio processing](docs/assets/processing-chain.png)
+![Desktop Player with aligned A/B waveforms and synchronized lyrics](docs/assets/listening-room.png)
 
 ## Desktop and mobile
 
@@ -41,13 +41,15 @@ On iPhone/iPad, choose **Import your music → Choose files**, then browse **iCl
 2. Open Player and add a comparison. On desktop, use the EQ or Audio Repair controls to create another version; on mobile, import a comparison into B.
 3. Prepare vocal lip sync with the microphone control. Import matching lyrics with your music, or attach them from the song's lyric actions.
 
+On desktop, **Add comparison** sits beside the track count and **Clear** once a version is loaded. On mobile, adjust volume directly in **Listening options → Playback**. Landscape also keeps the volume slider in the transport.
+
 ### Lyrics and car display
 
-On mobile, tap **Edit lyrics** in Player, or open **Listening options → Lyrics** to edit timing and use **Export TXT / Export LRC**. The editor's **More lyric actions** menu also exports either format. On desktop, Player keeps **Edit** beside a **⋯** menu for exports, replacement and removal; Focus mode keeps only **⋯**, with editing as its first item. Songs without lyrics show **Import lyrics**. The Library song's **Lyrics…** menu also opens the editor. TXT works without timing; LRC requires timed lyrics.
+On mobile, tap **Edit lyrics** in Player, or open **Listening options → Open lyrics** to edit timing and use **Export TXT / Export LRC**. Use **Save draft** to keep partially timed lyrics. The editor's **More lyric actions** menu also exports either format. On desktop, the expanded lyrics panel below the original waveform shows the current line and nearby lines. **Edit** sits beside a **⋯** menu for exports, replacement and removal. Focus mode keeps only **⋯**, with editing as its first item. Songs without lyrics show **Import lyrics**. The Library song's **Lyrics…** menu also opens the editor. TXT works without timing; LRC requires timed lyrics.
 
 **Listening options → Lock-screen & car lyrics** enables or disables system lyric publishing on mobile and remembers your choice. In-app lyrics continue to work with this switch off. Car lyrics use the system artist field because browsers cannot directly control a Bluetooth receiver's lyric display.
 
-Timed system lyrics use a 100 ms publishing heartbeat and push the current playback position immediately when a line changes, matching the original mobile publishing cadence. Turning system lyrics off returns normal progress updates to 1 Hz. Title and cover stay on the same metadata object while lyrics change. Lock-screen and receiver delivery, including progress-bar redraws, still need physical-device verification; see the [publishing history](docs/mobile-ui.md#system-lyric-publishing-history).
+Timed system lyrics check the audio clock at up to 100 ms intervals and update only the artist field on each line change. System progress extrapolates from the existing position anchor, with updates for transport changes and measured drift instead of rewriting it on every lyric. Playback status → Copy diagnostics includes browser lyric timing counters without lyric content; receiver delivery remains unobservable. Lock-screen and receiver behavior still need physical-device verification; see the [publishing history](docs/mobile-ui.md#system-lyric-publishing-history).
 
 On desktop, Shuffle plays each queued song once per cycle. Added songs join the current cycle and **Play next** takes priority. Queue keeps listing already-played songs after a cycle ends; enable **Repeat all** for continuous shuffled playback, including a one-song queue.
 

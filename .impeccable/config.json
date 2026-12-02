@@ -1,0 +1,27 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/library.css",
+          "src/mobile/editorial.css"
+        ],
+        "createdAt": "2026-12-01T03:54:16.897Z",
+        "reason": "Verified synchronized lyrics: the color changes at the actual playback progress within the current line, so the gradient is a playback indicator."
+      },
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "src/index.css"
+        ],
+        "createdAt": "2026-12-01T04:00:14.052Z",
+        "reason": "Verified synchronized lyrics: this base style clips the playback progress indicator to the current lyric text."
+      }
+    ]
+  }
+}

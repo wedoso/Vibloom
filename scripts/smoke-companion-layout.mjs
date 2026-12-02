@@ -22,7 +22,7 @@ const selectors = [
   ".library-header-actions", ".companion-selector", ".privacy-chip", ".library-welcome", ".library-welcome-copy",
   ".library-welcome-copy h1", ".library-welcome-copy > p", ".welcome-import-surface", ".library-stage",
   ".unified-shell", ".workspace-rail", ".workspace-surface", ".player-console", ".console-heading", ".console-heading h1",
-  ".engine-status", ".comparison-deck", ".waveform-card", ".precision-waveform", ".solo-track-context", ".console-lower",
+  ".comparison-stack-actions", ".comparison-deck", ".waveform-card", ".precision-waveform", ".solo-track-context", ".console-lower",
   ".library-lyrics", ".persistent-stage-panel", ".now-listening-heading", ".persistent-stage-canvas", ".live2d-host",
   ".stage-source-indicator", ".camera-capsule", ".camera-hint", ".card-processing-tools", ".focus-exit-control",
   ".library-list-heading", ".library-list-heading h1", ".library-list-toolbar", ".track-table", ".track-row",

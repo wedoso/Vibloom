@@ -69,6 +69,7 @@ export default function UpdateControl() {
 
   const busy = state.status === "checking" || state.status === "downloading";
   const hasUpdate = state.status === "available" || state.status === "downloaded";
+  const downloadProgress = state.progress ?? 0;
   const notesVersion = state.availableVersion && isNewerVersion(state.availableVersion, state.currentVersion) ? state.availableVersion : state.currentVersion;
   const title = state.status === "available" ? `Vibloom ${state.availableVersion} is available` : state.status === "downloaded" ? "Update ready to install" : state.status === "current" ? "Vibloom is up to date" : state.status === "error" ? "Could not check for updates" : state.status === "downloading" ? "Downloading update" : state.status === "checking" ? "Checking for updates" : "Check for updates";
 
@@ -90,7 +91,10 @@ export default function UpdateControl() {
           {state.status === "checking" && <small>This usually takes only a few seconds.</small>}
           {state.status === "current" && <small>You already have the latest published version.</small>}
           {state.status === "available" && <small>{desktopUpdates ? "Download in the background, then restart when you are ready." : "Open the latest release to download the desktop installer."}</small>}
-          {state.status === "downloading" && <div className="update-progress"><i><b style={{ width: `${Math.max(2, state.progress ?? 0)}%` }} /></i><span>{Math.round(state.progress ?? 0)}%</span></div>}
+          {state.status === "downloading" && <div className="update-progress">
+            <i><b style={{ transform: `scaleX(${Math.min(100, Math.max(2, downloadProgress)) / 100})` }} /></i>
+            <span>{Math.round(downloadProgress)}%</span>
+          </div>}
           {state.status === "downloaded" && <small>Vibloom will close briefly and reopen on the new version.</small>}
           {state.status === "error" && <small>{state.message || "Please try again or open the Releases page."}</small>}
           <ReleaseNotes key={notesVersion} version={notesVersion} notes={state.availableVersion === notesVersion ? state.releaseNotes : undefined} onOpenRelease={openRelease} />

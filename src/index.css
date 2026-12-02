@@ -312,35 +312,6 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible, a:focu
   font-size: 14px;
 }
 .file-copy span { margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.35; }
-.decode-progress {
-  height: 4px;
-  margin-top: 9px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #e7e8e3;
-}
-
-.decode-progress > span {
-  height: 100%;
-  min-width: 3px;
-  display: block;
-  margin: 0;
-  border-radius: inherit;
-  background: var(--green);
-  transition: width .12s linear;
-}
-
-.decode-progress.is-decoding > span {
-  width: 42% !important;
-  background: linear-gradient(90deg, var(--green-soft), var(--green), var(--green-soft));
-  animation: decoding-progress 1.05s ease-in-out infinite;
-}
-
-@keyframes decoding-progress {
-  from { transform: translateX(-105%); }
-  to { transform: translateX(240%); }
-}
-
 .file-actions {
   position: absolute;
   right: 12px;
@@ -1774,16 +1745,18 @@ html[data-scene-transition="exit"].is-scene-revealing .welcome-choices {
 }
 
 .camera-zoom {
-  width: 0;
+  width: 34px;
   overflow: hidden;
   opacity: 0;
+  visibility: hidden;
   color: var(--ink);
   font-family: var(--font-geist-mono), monospace;
   font-size: 9px;
-  transition: width .22s ease, opacity .22s ease;
+  transition: opacity .22s ease, visibility 0s .22s;
 }
 
-.camera-zoom.is-visible { width: 34px; opacity: 1; }
+.camera-zoom.is-visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .camera-zoom { transition: none; } }
 
 .camera-hint {
   position: absolute;

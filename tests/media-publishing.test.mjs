@@ -22,11 +22,11 @@ test('10 Hz UI updates publish position at 1 Hz and do not repeatedly set playba
   assert.deepEqual(f.writes.map(item => item.position), [0, 1, 2, 3]); assert.equal(f.stateWrites, 1);
 });
 
-test('system lyrics retain the original 10 Hz system-publishing cadence', () => {
+test('system lyric checks do not rewrite an advancing native timeline', () => {
   const f = positionFixture(), state = { ...snapshot, systemLyricsActive: true };
   f.publisher.update(state);
   for (let i = 1; i <= 10; i++) { f.set(i * 100, i / 10); f.publisher.update(state); }
-  assert.deepEqual(f.writes.map(item => item.position), Array.from({ length: 11 }, (_, index) => index / 10));
+  assert.deepEqual(f.writes.map(item => item.position), [0]);
   assert.equal(f.stateWrites, 1, 'frequent position writes do not toggle playback state');
 });
 
@@ -161,7 +161,7 @@ test('system lyric boundaries push their position without playing a silent carri
   f.setTime(1); t.mock.timers.tick(100);
   assert.equal(metadata.artist, 'Line one'); assert.equal(f.positionWrites.at(-1).position, 1);
   f.setTime(1.2); t.mock.timers.tick(100);
-  assert.equal(metadata.artist, 'Line two'); assert.equal(f.positionWrites.at(-1).position, 1.2);
+  assert.equal(metadata.artist, 'Line two'); assert.equal(f.positionWrites.at(-1).position, 1, 'changing lyric does not reset the native timeline');
   assert.equal(f.session.metadata, metadata);
   assert.equal(f.audios[0].playCalls, 0); assert.equal(f.audios[0].loadCalls, 0);
   assert.deepEqual(f.audios[0].args, []);
@@ -240,7 +240,7 @@ test('turning system lyrics off immediately clears only artist, stops lyric time
   assert.equal(f.session.metadata,metadata);assert.equal(metadata.artist,'Second');assert.equal(metadata.artwork,artwork);
 });
 
-test('rapid background lyrics immediately publish their position and preserve metadata and cover', async t => {
+test('rapid background lyrics publish every artist without rewriting the timeline or cover', async t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
   t.mock.method(performance, 'now', () => Date.now());
   const f = hookFixture(t), lyrics = Array.from({ length: 8 }, (_, index) => ({ time: 1 + index * .06, text: `Rapid ${index}` }));
@@ -253,13 +253,13 @@ test('rapid background lyrics immediately publish their position and preserve me
   // No renders after setup: the same path is used while the page is hidden.
   for (let ms = 0; ms < 1600; ms += 5) { f.setTime((ms + 5) / 1000); t.mock.timers.tick(5); }
   assert.deepEqual(writes, lyrics.map(line => line.text));
-  assert.ok(f.positionWrites.length - before >= lyrics.length, 'lyric changes must not wait behind progress throttling');
+  assert.equal(f.positionWrites.length, before, 'rapid lyrics do not produce timeline resets');
   assert.equal(f.session.metadata, metadata);
   assert.equal(metadata.artwork, cover);
   assert.equal(f.session.playbackState, 'playing');
 });
 
-test('hidden system-lyric playback publishes at 10 Hz without a React render, then returns to 1 Hz when disabled', t => {
+test('hidden lyric checks leave native extrapolation intact, then return to 1 Hz when disabled', t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
   t.mock.method(performance, 'now', () => Date.now());
   const f = hookFixture(t), lyrics = [{ time: 0, text: 'Long lyric' }, { time: 30, text: 'Later' }];
@@ -267,7 +267,7 @@ test('hidden system-lyric playback publishes at 10 Hz without a React render, th
   f.render({ lyrics });
   const metadata = f.session.metadata, before = f.positionWrites.length;
   for (let i = 1; i <= 10; i++) { f.setTime(i / 10); t.mock.timers.tick(100); }
-  assert.equal(f.positionWrites.length - before, 10, 'native publishing keeps the v1.13 cadence when visual updates are suspended');
+  assert.equal(f.positionWrites.length - before, 0, 'no redundant native writes while its clock is aligned');
   assert.equal(f.session.metadata, metadata);
   f.render({ lyrics, systemLyricsEnabled: false }, 1);
   const disabled = f.positionWrites.length;
@@ -277,7 +277,7 @@ test('hidden system-lyric playback publishes at 10 Hz without a React render, th
   assert.equal(metadata.artist, 'Vibloom');
 });
 
-test('a lyric boundary immediately wakes system position publication inside the heartbeat interval', t => {
+test('a lyric boundary updates artist immediately without resetting native progress', t => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
   t.mock.method(performance, 'now', () => Date.now());
   const f = hookFixture(t), lyrics = [{ time: 0, text: 'First' }, { time: .08, text: 'Second' }];
@@ -285,8 +285,8 @@ test('a lyric boundary immediately wakes system position publication inside the 
   const metadata = f.session.metadata, before = f.positionWrites.length;
   f.setTime(.08); t.mock.timers.tick(50);
   assert.equal(metadata.artist, 'Second');
-  assert.equal(f.positionWrites.length, before + 1);
-  assert.equal(f.positionWrites.at(-1).position, .08, 'artist assignment alone is not sufficient for this regression');
+  assert.equal(f.positionWrites.length, before);
+  assert.equal(f.positionWrites.at(-1).position, 0, 'system extrapolates from the existing timeline anchor');
   assert.equal(f.session.metadata, metadata);
 });
 
@@ -346,4 +346,30 @@ test('a completed system seek cannot republish after the media session is disabl
   complete(); await flush();
   assert.equal(f.positionWrites.length, before);
   assert.equal(f.session.metadata, null);
+});
+
+test('system lyrics still correct real clock drift, output stalls and tiny explicit seeks', () => {
+  const f = positionFixture(), state = { ...snapshot, systemLyricsActive: true };
+  f.publisher.update(state);
+  f.set(100, .1); f.publisher.update(state); assert.equal(f.writes.length, 1);
+  f.set(400, .1); f.publisher.update(state); assert.equal(f.writes.length, 2, 'correct a held output clock');
+  f.set(450, .102); f.publisher.update({ ...state, positionRevision: 1 });
+  assert.equal(f.writes.at(-1).position, .102);
+  f.set(500, .102); f.publisher.update({ ...state, positionRevision: 1, isPlaying: false });
+  assert.equal(f.session.playbackState, 'paused');
+});
+
+test('lyric timing evidence remains available after pausing to copy diagnostics', async t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 0 });
+  t.mock.method(performance, 'now', () => Date.now());
+  t.mock.method(globalThis, 'setTimeout', () => 0);
+  const { systemLyricsDiagnostics } = await loadTs('../src/platform/systemLyricsDiagnostics.ts');
+  const f = hookFixture(t), lyrics = [{ time: 0, text: 'Private first' }, { time: 1, text: 'Private second' }, { time: 2, text: 'Private third' }];
+  f.render({ lyrics }); f.setTime(2.5); t.mock.timers.tick(100);
+  const before = systemLyricsDiagnostics.read();
+  assert.equal(before.skippedLines, 1); assert.equal(before.maxBoundaryLateMs, 500);
+  f.render({ lyrics, isPlaying: false }, 2.5);
+  assert.deepEqual(systemLyricsDiagnostics.read(), before);
+  assert.equal(before.receiverDelivery, 'unobservable');
+  assert.doesNotMatch(JSON.stringify(before), /Private|first|second|third/);
 });

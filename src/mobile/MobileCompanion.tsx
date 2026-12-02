@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MicVocal, ScanFace } from "lucide-react";
+import { MicVocal, ScanFace, UserRound } from "lucide-react";
 import { EMPTY_AUDIO_VISUAL, sampleAnalyser } from "../audioVisual";
 import { SILENT_VOCAL_POSE } from "../audio/vocals/envelope";
 import type { MobileLibrary } from "./useMobileLibrary";
@@ -11,7 +11,7 @@ import MobileVocalProgress from "./MobileVocalProgress";
 import { mobileTrackLabel } from "./comparison";
 const Live2DStage = lazy(() => import("../Live2DStage"));
 
-export default function MobileCompanion({ library, focus, onVocals, visible = true }: { library: MobileLibrary; focus: boolean; onVocals: () => void; visible?: boolean }) {
+export default function MobileCompanion({ library, focus, onVocals, onChooseCompanion, visible = true }: { library: MobileLibrary; focus: boolean; onVocals: () => void; onChooseCompanion: () => void; visible?: boolean }) {
   const renderActive = useVisualActivity(visible);
   const host = useRef<HTMLDivElement>(null);
   const zoomReadout = useRef<HTMLOutputElement>(null);
@@ -82,7 +82,7 @@ export default function MobileCompanion({ library, focus, onVocals, visible = tr
     const button = (event.target as Element).closest("button");
     if (!button?.closest(".camera-capsule") || button.classList.contains("m-stage-camera")) return;
     setCameraOpen(false);
-    if (!button.classList.contains("m-stage-vocals")) requestAnimationFrame(() => capsule?.querySelector<HTMLButtonElement>(".m-stage-camera")?.focus());
+    if (!button.hasAttribute("aria-haspopup")) requestAnimationFrame(() => capsule?.querySelector<HTMLButtonElement>(".m-stage-camera")?.focus());
   }}>
     <Suspense fallback={<p className="m-muted">Opening your listening room…</p>}>
       <Live2DStage renderActive={renderActive} companionId={library.session.companionId} featuresRef={visual} vocalLevelRef={vocals} readVocalPose={readVocalPose} variant="player" trackLabel="" activeSource={library.source} isComparing={Object.keys(library.comparisons.slots).length > 0} isPlaying={library.playing} focusMode={focus} containModel layoutKey="mobile" playerZoomOffset={mobileModelZoomOffset} />
@@ -91,6 +91,7 @@ export default function MobileCompanion({ library, focus, onVocals, visible = tr
     {capsule && createPortal(<>
       <button type="button" className="m-stage-camera" aria-label="Camera controls" aria-expanded={cameraOpen} title="Camera framing" onClick={() => setCameraOpen(value => !value)}><ScanFace size={19} strokeWidth={1.7} /></button>
       <button type="button" className={vocalStatus?.enabled ? "m-stage-vocals is-active" : "m-stage-vocals"} aria-label="Vocal lip sync" aria-haspopup="dialog" aria-pressed={vocalStatus?.enabled ?? false} aria-busy={!!progressJob && progressJob.status !== "error"} title={progressJob ? `${progressLabel} · ${progressJob.error ?? `${progressJob.phase} · ${Math.round(progressJob.progress * 100)}%`}` : vocalStatus?.enabled ? "Vocal lip sync is on" : "Prepare or enable vocal lip sync"} disabled={!library.current} onClick={onVocals}><MicVocal size={19} strokeWidth={1.7} /><MobileVocalProgress job={progressJob} label={progressLabel} /></button>
+      <button type="button" className="m-stage-companion" aria-label="Choose companion" aria-haspopup="dialog" title="Choose companion" onClick={onChooseCompanion}><UserRound size={19} strokeWidth={1.7} /></button>
     </>, capsule)}
   </div>;
 }

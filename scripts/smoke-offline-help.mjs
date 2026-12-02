@@ -53,7 +53,7 @@ async function smoke(){
     await delay(350);await writeFile(path.join(output,'storage.png'),(await window.webContents.capturePage()).toPNG());await click('[aria-label="Close panel"]');
     await click('[aria-label="Listening options"]');
     await click('[aria-label="Lock-screen & car lyrics"]');await wait(`navigator.mediaSession.metadata?.artist==='Vibloom'`,'system lyrics disabled');
-    await text('Lyrics');await wait(`document.querySelector('[aria-label="Edit lyric timing"]')`,'direct lyric actions');
+    await text('Open lyrics');await wait(`document.querySelector('[aria-label="Edit lyric timing"]')`,'direct lyric actions');
     assert.equal(await run(`!![...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.trim()==='Export TXT')`),true);
     await delay(350);await writeFile(path.join(output,'lyrics.png'),(await window.webContents.capturePage()).toPNG());await click('[aria-label="Close panel"]');
     await delay(450);await window.loadURL(url);await wait(`document.querySelector('.m-play-main')`,'reload preference');

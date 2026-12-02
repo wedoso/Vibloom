@@ -43,7 +43,7 @@ async function main(){const timer=setTimeout(()=>app.exit(1),300000);try{
   if(kind==='remaster')await click('.remaster-categories button');await click(`[data-preset-id="${preset}"]`);
   if(target)await run(`(()=>{const s=document.querySelector('[aria-label="Output track"]');const value='${target-1}';s.click();document.querySelector('[role=option][data-value="'+value+'"]').click();})()`);
   const destination=target??Number(await run(`document.querySelector('[aria-label="Output track"]').value`))+1;
-  await click('.remaster-submit');await wait(`document.querySelector('[data-track-number="${destination}"].is-ready')&&!document.querySelector('dialog')`,'output '+destination);
+  await click('.remaster-submit');await wait(`document.querySelector('[data-track-number="${destination}"].is-ready')&&!document.querySelector('dialog[open]')`,'output '+destination);
   assert.equal(await run(`document.querySelector('.waveform-card .source-selector[aria-pressed="true"]').textContent`),selectedBefore,'completion never selects its output');
  };
  if(uiControlsOnly){
@@ -81,7 +81,7 @@ async function main(){const timer=setTimeout(()=>app.exit(1),300000);try{
  window.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});window.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
  await wait(`!document.querySelector('.styled-select-menu:popover-open')&&document.activeElement?.getAttribute('aria-label')==='Output track'`,'listbox Escape and focus restore');
  assert.equal(await run(`document.querySelector('[aria-label="Output track"]').value`),'1','navigation alone never changes the destination');
- console.log('EQ HEIGHT',await run(`document.querySelector('dialog').getBoundingClientRect().height`));assert.ok(await run(`document.querySelector('dialog').getBoundingClientRect().height<620`),'EQ dialog is compact');await click('[aria-label="Close eq"]');
+ console.log('EQ HEIGHT',await run(`document.querySelector('dialog[open]').getBoundingClientRect().height`));assert.ok(await run(`document.querySelector('dialog[open]').getBoundingClientRect().height<620`),'EQ dialog is compact');await click('[aria-label="Close eq"]');
  await process(1,'eq','vocal',2);assert.ok(await run(`window.__audibleBuffer.deref()===window.__weak[0].deref()`),'EQ completion preserves the original audible buffer');await click('[aria-label="Listen to track 2"]');assert.ok(await run(`window.__audibleBuffer.deref()===window.__weak[1].deref()`),'explicit selection plays the rendered EQ result');await click('[aria-label="Listen to track 1"]');await process(2,'remaster','gentle',3);
  await delay(700);let state=await snapshot();assert.equal(state.version,3);let versions=state.tracks[0].comparisons;
  assert.equal(versions[0].eq.presetId,'vocal');assert.equal(versions[0].source.number,1);assert.equal(versions[1].remaster.presetId,'gentle');assert.equal(versions[1].source.number,2);assert.equal(versions[1].source.id,versions[0].id);assert.ok(await run(`window.__workers.every(w=>w.ended)`));
@@ -122,18 +122,37 @@ async function main(){const timer=setTimeout(()=>app.exit(1),300000);try{
  for(const [width,height] of [[1440,1000],[1280,900],[1280,720]]){
   window.setBounds({width,height});await delay(650);
   await wait(`document.querySelector('[data-track-number="9"]').getBoundingClientRect().height>=200`,'selected card expansion at '+width+'×'+height);
-  const layout=await run(`(()=>{const stack=document.querySelector('.comparison-versions'),r=stack.getBoundingClientRect(),footer=document.querySelector('.console-footer').getBoundingClientRect();return {height:r.height,scrollHeight:stack.scrollHeight,clientHeight:stack.clientHeight,cards:[...stack.querySelectorAll('article')].map(card=>{const b=card.getBoundingClientRect();return {number:card.dataset.trackNumber,top:b.top,bottom:b.bottom,height:b.height};}),top:r.top,bottom:r.bottom,footer:footer.top};})()`);
+  const layout=await run(`(()=>{
+    const stack=document.querySelector('.comparison-versions'),r=stack.getBoundingClientRect();
+    const transport=document.querySelector('.library-transport').getBoundingClientRect();
+    const lyrics=document.querySelector('.console-footer').getBoundingClientRect();
+    const waveA=document.querySelector('.version-a .precision-waveform').getBoundingClientRect();
+    const waveB=stack.querySelector('.is-expanded .precision-waveform').getBoundingClientRect();
+    const cards=[...stack.querySelectorAll('article')].map(card=>{const b=card.getBoundingClientRect();return {number:card.dataset.trackNumber,top:b.top,bottom:b.bottom,height:b.height};});
+    return {scrollHeight:stack.scrollHeight,clientHeight:stack.clientHeight,cards,top:r.top,bottom:r.bottom,transport:transport.top,lyricsRight:lyrics.right,stackLeft:r.left,waveATop:waveA.top,waveBTop:waveB.top,waveAWidth:waveA.width,waveBWidth:waveB.width};
+  })()`);
   console.log('LAYOUT',width,height,JSON.stringify(layout));
   assert.ok(layout.scrollHeight<=layout.clientHeight+2,'no right-side scrolling at '+width+'×'+height);
-  assert.ok(layout.cards.every(card=>card.top>=layout.top-1&&card.bottom<=layout.bottom+1&&card.bottom<=layout.footer),'all eight comparison cards fit at '+width+'×'+height);
+  assert.ok(layout.cards.every(card=>card.top>=layout.top-1&&card.bottom<=layout.bottom+1&&card.bottom<=layout.transport),'all eight comparison cards fit above the transport at '+width+'×'+height);
+  assert.equal(layout.cards[0].number,'9','the expanded comparison sits above the compact cards');
+  assert.ok(layout.lyricsRight<=layout.stackLeft,'the lyrics and comparison columns stay separate');
+  assert.ok(Math.abs(layout.waveATop-layout.waveBTop)<=1&&Math.abs(layout.waveAWidth-layout.waveBWidth)<=1,'paired waveforms share a row and scale');
   assert.ok(layout.cards.find(card=>card.number==='9').height>=200,'the selected card retains its full size at '+width+'×'+height);
   await capture('nine-tracks-'+height);
  }
  window.setBounds({width:1440,height:1000});await delay(500);await capture('nine-tracks');
+ const thumbFits = width => `(()=>{
+  const thumb=document.querySelector('.source-switch-thumb');
+  const selected=document.querySelector('.source-switch button[aria-pressed="true"]');
+  const fill=thumb.getBoundingClientRect(),button=selected.getBoundingClientRect();
+  return thumb.offsetWidth===26&&Math.abs(fill.width-${width})<.1&&Math.abs(fill.left-button.left)<1;
+ })()`;
  await click('[aria-label="Listen to track 1"]');await delay(350);
  assert.equal(await run(`document.querySelectorAll('.comparison-versions .precision-waveform').length`),1,'the last comparison stays expanded while original is selected');
  assert.equal(await run(`document.querySelectorAll('.comparison-versions [data-expanded="false"]').length`),7);
+ assert.ok(await run(thumbFits(26)),'the original highlight lines up with its button');
  await click('[aria-label="Listen to track 9"]');await delay(350);
+ assert.ok(await run(thumbFits(24)),'the comparison highlight fits without changing layout width');
  const sourceSwitch=await run(`(()=>{const r=document.querySelector('.source-switch').getBoundingClientRect(),volume=document.querySelector('.transport-secondary > label').getBoundingClientRect();return {width:r.width,height:r.height,border:getComputedStyle(document.querySelector('.source-switch')).borderStyle,volumeGap:volume.left-r.right};})()`);
  assert.equal(sourceSwitch.width,70);assert.equal(sourceSwitch.height,34);assert.equal(sourceSwitch.border,'solid');assert.ok(sourceSwitch.volumeGap>=0,'switch does not overlap volume');
  await click('.source-switch-picker');await wait(`document.querySelector('.source-switch-grid')`,'number picker');
@@ -179,7 +198,7 @@ async function main(){const timer=setTimeout(()=>app.exit(1),300000);try{
  assert.ok(gains.vocalDb>2&&gains.vocalDb<2.3);assert.ok(gains.brightDb>1&&gains.brightDb<1.4);console.log('PASS downloaded EQ gains at 997 Hz',gains);
  // No change to an existing output if a replacement fails or is cancelled.
  await click('[aria-label="Audio repair track 1"]');await run(`window.__fail=true`);await click('.remaster-submit');await wait(`document.querySelector('.remaster-error')?.textContent==='Injected failure'`,'failure retained');await delay(500);assert.equal((await snapshot()).tracks[0].comparisons.length,8);
- await run(`window.__fail=false;window.__hold=true`);await click('.remaster-submit');await wait(`document.querySelector('.card-perimeter-progress')`,'perimeter progress');assert.ok(await run(`(()=>{const svg=document.querySelector('.version-a .card-perimeter-progress'),card=svg.parentElement,a=svg.getBoundingClientRect(),b=card.getBoundingClientRect();return Math.abs(a.width-b.width)<=2&&Math.abs(a.height-b.height)<=2;})()`),'progress follows its own card');await click('.remaster-processing-actions .remaster-submit');assert.equal(await run(`Boolean(document.querySelector('dialog'))`),false);
+ await run(`window.__fail=false;window.__hold=true`);await click('.remaster-submit');await wait(`document.querySelector('.card-perimeter-progress')`,'perimeter progress');assert.ok(await run(`(()=>{const svg=document.querySelector('.version-a .card-perimeter-progress'),card=svg.parentElement,a=svg.getBoundingClientRect(),b=card.getBoundingClientRect();return Math.abs(a.width-b.width)<=2&&Math.abs(a.height-b.height)<=2;})()`),'progress follows its own card');await click('.remaster-processing-actions .remaster-submit');assert.equal(await run(`Boolean(document.querySelector('dialog[open]'))`),false);
  await click('.source-switch-picker');assert.ok(await run(`document.querySelector('[aria-label="Listen to track 2"]').disabled&&document.querySelector('.source-switch-grid [data-source="1"]').disabled`),'replacement destination cannot be selected before commit');
  window.webContents.sendInputEvent({type:'keyDown',keyCode:'2'});window.webContents.sendInputEvent({type:'keyUp',keyCode:'2'});await delay(100);
  assert.equal(await run(`document.querySelector('.source-selector[aria-pressed="true"]').textContent`),'9','a replacement shortcut never steals the audible source');
@@ -195,7 +214,7 @@ async function main(){const timer=setTimeout(()=>app.exit(1),300000);try{
  assert.ok(await run('window.__coldDecodes<=2'),'rapid cold shortcuts decode only an admitted source and the latest requested one');
  console.log('PASS rapid cold switching coalesces unnecessary decoding');
  await click('[aria-label="Listen to track 8"]');await wait(`document.querySelector('[data-track-number="8"] .source-selector').getAttribute('aria-pressed')==='true'`,'lazy restored source');console.log('PASS stable slots and lazy restore of all eight cached versions');
- window.setBounds({width:390,height:900});await delay(1400);assert.ok(await run(`document.querySelector('.comparison-versions').getBoundingClientRect().top>=document.querySelector('.version-a-zone').getBoundingClientRect().bottom`),'narrow layouts do not overlap original and comparison cards');await capture('mobile-tracks');await click('[aria-label="EQ track 1"]');await delay(150);assert.ok(await run(`(()=>{const r=document.querySelector('dialog').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})()`));await capture('mobile-eq');await click('[aria-label="Close eq"]');
+ window.setBounds({width:390,height:900});await delay(1400);assert.ok(await run(`document.querySelector('.comparison-versions').getBoundingClientRect().top>=document.querySelector('.version-a-zone').getBoundingClientRect().bottom`),'narrow layouts do not overlap original and comparison cards');await capture('mobile-tracks');await click('[aria-label="EQ track 1"]');await delay(150);assert.ok(await run(`(()=>{const r=document.querySelector('dialog[open]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})()`));await capture('mobile-eq');await click('[aria-label="Close eq"]');
  window.setBounds({width:1440,height:1000});await delay(500);
  await click('[title="Storage"]');await click('.storage-actions button:nth-child(2)');await click('.confirm-destructive');await wait(`!document.querySelector('.confirm-destructive')`,'cache cleared');
  await process(7,'eq','flat',2);

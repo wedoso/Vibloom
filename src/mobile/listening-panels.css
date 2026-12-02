@@ -1,0 +1,25 @@
+.m-version-title { font-size: 18px; font-weight: 650; overflow-wrap: anywhere; line-height: 1.5; }
+.m-track-manager { display:flex; flex-direction:column; }
+.m-managed-track { min-height:64px; display:flex; align-items:center; gap:12px; padding:12px 0; border:0; border-bottom:1px solid var(--m-line); background:transparent; text-align:left; }
+.m-managed-track > span { width:36px; height:36px; flex-shrink:0; display:grid; place-items:center; border:1px solid var(--m-line); border-radius:50%; color:var(--m-accent); font-variant-numeric:tabular-nums; }
+.mobile-app .m-managed-track > strong { flex:1; min-width:0; font-size:14px; overflow-wrap:anywhere; font-family:var(--m-sans); font-weight:500; font-synthesis:none; }
+.mobile-app .m-listening-options > .m-sheet-content { gap:12px; }
+.mobile-app .m-listening-group { display:flex; flex-direction:column; min-width:0; }
+.mobile-app .m-listening-group h3 { padding-bottom:4px; font-size:14px; font-weight:650; }
+.mobile-app .m-listening-group .m-menu-action { min-height:44px; }
+.mobile-app .m-listening-toggles { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:4px 0; }
+.m-listening-volume { display:grid; grid-template-columns:auto minmax(0,1fr) 4ch; align-items:center; gap:10px; padding-inline:4px; border-bottom:1px solid var(--m-line); font-size:14px; }
+.m-listening-volume > span:first-child { display:flex; align-items:center; gap:10px; }
+.m-listening-volume > span:last-child { color:var(--m-muted); font-size:12px; font-variant-numeric:tabular-nums; text-align:right; }
+.mobile-app .m-listening-group > :last-child { border-bottom:0; }
+.mobile-app .m-listening-group .m-setting-row { padding-inline:4px; }
+.mobile-app .m-setting-row .m-beta { display:inline; margin-left:4px; font-weight:500; }
+.mobile-app .m-version-replace-help { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.mobile-app .m-version-replace-help button { flex:none; }
+
+@media (orientation:landscape) and (min-width:600px) {
+  .mobile-app .m-listening-options > .m-sheet-content { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; }
+  .mobile-app .m-listening-playback { grid-row:span 2; }
+  .mobile-app .m-track-manager { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .mobile-app .m-managed-track { min-width:0; }
+}

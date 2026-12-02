@@ -62,7 +62,7 @@ async function smoke() {
       await wait(`document.querySelector('[aria-label="Listening options"]')`, 'restored transport');
     };
     const open = async () => {
-      await click('[aria-label="Listening options"]'); await clickText('Lyrics'); await click('[aria-label="Edit lyric timing"]');
+      await click('[aria-label="Listening options"]'); await clickText('Open lyrics'); await click('[aria-label="Edit lyric timing"]');
       await wait(`document.querySelector('[aria-label="More lyric actions"]')`, 'editor');
     };
     const download = async format => {
@@ -72,7 +72,7 @@ async function smoke() {
       const file = await downloads[count]; return { name:file.filename, text:await readFile(file.target,'utf8') };
     };
     await seed(library);
-    await click('[aria-label="Listening options"]'); await clickText('Lyrics');
+    await click('[aria-label="Listening options"]'); await clickText('Open lyrics');
     for (const format of ['TXT','LRC']) {
       const count=downloads.length; await clickText(`Export ${format}`);
       for(let i=0;downloads.length===count&&i<50;i++)await pause(50);
@@ -88,10 +88,26 @@ async function smoke() {
     library.tracks[0].lyrics=[]; library.tracks[0].lyricTiming=[{time:null,text:'未打轴第一行'},{time:null,text:'Untimed second line'}]; library.tracks[0].lyricsFileName='草稿.txt';
     await seed(library); await open();
     assert.deepEqual(await download('TXT'), { name:'草稿.txt', text:'未打轴第一行\nUntimed second line\n' });
-    await click('[aria-label="More lyric actions"]'); await clickText('Export LRC');
-    assert.match(await run(`document.querySelector('dialog[open] [role="alert"]').textContent`), /Timestamp every line/);
-    assert.equal(downloads.length,5,'untimed LRC is rejected without a download');
-    console.log('PASS actual mobile LRC/TXT downloads, UTF-8 names/content, repeated/multiline/blank lyrics, untimed TXT and LRC validation');
+    await click('[aria-label="More lyric actions"]');
+    assert.match(await run(`document.querySelector('#lyric-editor-timing-help').textContent`), /2 lines need a timestamp/);
+    assert.ok(await run(`[...document.querySelectorAll('dialog[open] button')].find(button => button.textContent.trim() === 'Export LRC').disabled`));
+    assert.equal(downloads.length,5,'untimed draft does not export incomplete LRC');
+    await click('[aria-label="Edit lyric line 1"]');
+    await run(`(() => {
+      for (const [label, value, type] of [['Lyric line 1', '修改过的第一行', HTMLTextAreaElement], ['Time for line 1 in seconds', '1.25', HTMLInputElement]]) {
+        const input = document.querySelector('[aria-label="' + label + '"]');
+        Object.getOwnPropertyDescriptor(type.prototype, 'value').set.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    })()`);
+    await clickText('Save draft');
+    await wait(`!document.querySelector('dialog[open]')`, 'draft saved');
+    await window.loadURL(url);
+    await wait(`document.querySelector('[aria-label="Listening options"]')`, 'restored transport after save');
+    await open();
+    assert.match(await run(`document.querySelector('[aria-label="Select lyric line 1"]').textContent`), /00:01\.25修改过的第一行/);
+    assert.match(await run(`document.querySelector('[aria-label="Select lyric line 2"]').textContent`), /Untimed second line/);
+    console.log('PASS mobile LRC/TXT downloads and reload of a partially timed draft');
   } catch(error) { console.error(error); exitCode=1; }
   finally { clearTimeout(deadline); window?.destroy(); server.close(); try { await rm(profile,{recursive:true,force:true,maxRetries:3}); } finally { app.exit(exitCode); } }
 }

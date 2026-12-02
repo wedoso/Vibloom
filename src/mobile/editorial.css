@@ -1,6 +1,6 @@
 /* The approved editorial composition, imported exclusively by MobileApp. */
-.mobile-app { background:radial-gradient(ellipse at 65% 28%,rgb(230 205 174 / .18),transparent 65%),#faf5ec; }
-.mobile-app[data-companion="hong-xi"] { background:radial-gradient(ellipse at 60% 30%,rgb(174 196 229 / .2),transparent 65%),#f2f6fb; }
+.mobile-app { --m-lyric-muted:#6b5d52; --m-lyric-fill-b:#9b4933; background:radial-gradient(ellipse at 65% 28%,rgb(230 205 174 / .18),transparent 65%),#faf5ec; }
+.mobile-app[data-companion="hong-xi"] { --m-lyric-muted:#536580; --m-lyric-fill-b:#735081; background:radial-gradient(ellipse at 60% 30%,rgb(174 196 229 / .2),transparent 65%),#f2f6fb; }
 .mobile-app .m-header { border-bottom:0; }
 .mobile-app .m-brand small { display:none; }
 .mobile-app .m-brand strong { font-size:26px; }
@@ -30,15 +30,16 @@
 .mobile-app .m-room-hero.is-away { right:20px; }
 .mobile-app .camera-capsule > i { display:none; }
 /* Keep all three native framing callbacks. Only their mobile presentation changes. */
-.mobile-app .m-room-orbit .camera-capsule { top:6px; right:0; left:auto; transform:none; width:96px; height:46px; padding:0; border:1px solid var(--m-line); border-radius:24px; background:var(--m-paper); flex-direction:row; gap:0; box-shadow:0 4px 16px rgb(36 33 27 / .04); }
-.mobile-app .camera-capsule > button { width:47px; min-width:47px; height:44px; min-height:44px; border-radius:50%; padding:0; }
-.mobile-app .camera-capsule > .m-stage-vocals { border-left:1px solid var(--m-line); border-radius:0 24px 24px 0; }
+.mobile-app .m-room-orbit .camera-capsule { top:6px; right:0; left:auto; transform:none; width:134px; height:46px; padding:0; border:1px solid var(--m-line); border-radius:24px; background:var(--m-paper); flex-direction:row; gap:0; box-shadow:0 4px 16px rgb(36 33 27 / .04); }
+.mobile-app .camera-capsule > button { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; }
+.mobile-app .camera-capsule > .m-stage-vocals { border-left:1px solid var(--m-line); border-radius:0; }
+.mobile-app .camera-capsule > .m-stage-companion { border-left:1px solid var(--m-line); border-radius:0 24px 24px 0; }
 .mobile-app .camera-capsule > .m-stage-camera { border-radius:24px 0 0 24px; }
 .mobile-app .camera-capsule > button:nth-of-type(-n+3) { display:none; }
-.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(-n+3) { display:flex; position:absolute; top:0; width:48px; height:44px; min-width:48px; min-height:44px; border:1px solid var(--m-line); border-radius:12px; background:var(--m-paper); box-shadow:0 4px 12px rgb(36 33 27 / .06); }
-.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(1) { right:208px; }
-.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(2) { right:156px; }
-.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(3) { right:104px; }
+.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(-n+3) { display:flex; position:absolute; top:0; border:1px solid var(--m-line); border-radius:12px; background:var(--m-paper); box-shadow:0 4px 12px rgb(36 33 27 / .06); }
+.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(1) { right:232px; }
+.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(2) { right:185px; }
+.mobile-app .is-camera-open .camera-capsule > button:nth-of-type(3) { right:138px; }
 .mobile-app .is-camera-open .camera-capsule > button.is-active { background:var(--m-ink); color:var(--m-surface); }
 .mobile-app .camera-capsule > button.is-active, .mobile-app .camera-capsule > button[aria-expanded="true"] { background:var(--m-ink); color:var(--m-surface); }
 .mobile-app .m-orbit-track { box-shadow:none; }
@@ -47,10 +48,10 @@
 /* Lyrics use one regular system face in both the room and the expanded sheet.
    Keep emphasis in the timed color fill, without changing glyph weight or width. */
 .mobile-app .m-live-lyrics .m-lyrics button,
-.mobile-app .m-live-lyrics .m-plain-lyrics p { font:400 clamp(18px,5.5vw,23px)/1.5 var(--m-sans); font-synthesis:none; padding:10px 6px; color:var(--m-muted); }
+.mobile-app .m-live-lyrics .m-plain-lyrics p { font:400 clamp(18px,5.5vw,23px)/1.5 var(--m-sans); font-synthesis:none; padding:10px 6px; color:var(--m-lyric-muted); }
 .mobile-app .m-live-lyrics .m-lyrics button.is-current { font-weight:400; color:var(--m-ink); }
-.mobile-app .m-live-lyrics .m-lyrics button.is-current > span { background:linear-gradient(90deg,var(--m-ink) var(--lyric-progress),var(--m-muted) var(--lyric-progress)); background-clip:text; -webkit-background-clip:text; color:transparent; }
-.mobile-app .m-live-lyrics.is-comparison .m-lyrics button.is-current > span { --m-ink:var(--m-b); }
+.mobile-app .m-live-lyrics .m-lyrics button.is-current > span { background:linear-gradient(90deg,var(--m-ink) var(--lyric-progress),var(--m-lyric-muted) var(--lyric-progress)); background-clip:text; -webkit-background-clip:text; color:transparent; }
+.mobile-app .m-live-lyrics.is-comparison .m-lyrics button.is-current > span { --m-ink:var(--m-lyric-fill-b); }
 .mobile-app .m-playback-footer { background:color-mix(in srgb,var(--m-surface) 84%,transparent); border-top-color:var(--m-line); }
 .mobile-app .m-play-main { box-shadow:0 5px 14px color-mix(in srgb,var(--m-ink) 12%,transparent); }
 .mobile-app .m-direct-seek { column-gap:10px; }
@@ -93,7 +94,6 @@
 .mobile-app .m-queue-song strong,
 .mobile-app .m-focus-header > span,
 .mobile-app .m-version-heading strong,
-.mobile-app .m-managed-track > strong,
 .mobile-app .m-vocal-heading strong { font-family:var(--m-sans); font-weight:500; font-synthesis:none; }
 .mobile-app .m-queue-row.is-current { padding-inline:8px; }
 .mobile-app .m-navigation button { border-radius:14px; }
@@ -116,9 +116,9 @@
   .mobile-app .m-room-orbit .live2d-host { top:-100px; }
   .mobile-app .m-header, .mobile-app .m-focus-header { position:relative; z-index:7; }
   /* Open framing choices down the side, clear of the enlarged face. */
-  .mobile-app .is-camera-open .camera-capsule > button:nth-of-type(1) { right:48px; top:46px; }
-  .mobile-app .is-camera-open .camera-capsule > button:nth-of-type(2) { right:48px; top:90px; }
-  .mobile-app .is-camera-open .camera-capsule > button:nth-of-type(3) { right:48px; top:134px; }
+  .mobile-app .is-camera-open .camera-capsule > button:nth-of-type(1) { right:88px; top:46px; }
+  .mobile-app .is-camera-open .camera-capsule > button:nth-of-type(2) { right:88px; top:90px; }
+  .mobile-app .is-camera-open .camera-capsule > button:nth-of-type(3) { right:88px; top:134px; }
   /* Expand the backdrop upwards too, reserving room for the 1.24 rhythm scale. */
   .mobile-app .m-room-orbit .stage-disc-viewport { inset:-56px 0 0; container-type:size; -webkit-mask-image:none; mask-image:none; }
   .mobile-app .m-room-orbit .stage-music-disc { width:min(76cqw,76cqh); top:50%; }
@@ -175,8 +175,8 @@
 .mobile-app .m-lyrics-editor-row.is-selected { background:color-mix(in srgb,var(--m-a) 9%,transparent); }
 .mobile-app .m-lyrics-editor-line { display:flex; align-items:center; gap:0; min-width:0; }
 .mobile-app .m-lyrics-editor-select { flex:1; min-width:0; min-height:48px; display:flex; align-items:center; gap:10px; text-align:left; padding:8px 6px; border:0; background:transparent; }
-.mobile-app .m-lyrics-editor-select time { flex:none; width:64px; font-size:11px; font-variant-numeric:tabular-nums; color:var(--m-muted); white-space:nowrap; }
 .mobile-app .m-lyrics-editor-select > span { min-width:0; font-size:14px; font-weight:400; line-height:1.45; overflow-wrap:anywhere; white-space:pre-line; }
+.mobile-app .m-lyrics-editor-select .m-lyric-line-time { flex:none; width:64px; font-size:11px; font-variant-numeric:tabular-nums; color:var(--m-lyric-muted); white-space:nowrap; }
 .mobile-app .m-lyrics-editor-fields { padding:0 10px 10px; }
 .mobile-app .m-lyrics-editor-fields textarea { display:block; width:100%; min-height:72px; resize:vertical; border:1px solid var(--m-line); border-radius:10px; padding:10px; background:var(--m-paper); font-size:16px; line-height:1.5; }
 .mobile-app .m-lyrics-editor-field-actions { display:flex; align-items:center; gap:4px; margin-top:6px; }
@@ -184,10 +184,12 @@
 .mobile-app .m-lyrics-editor-field-actions input { min-width:0; width:100%; min-height:44px; padding:6px 8px; border:1px solid var(--m-line); border-radius:10px; background:var(--m-paper); font-size:16px; }
 .mobile-app .m-lyrics-editor-bottom { flex:none; position:relative; padding:10px 0 max(12px,env(safe-area-inset-bottom)); background:var(--m-surface); }
 .mobile-app .m-lyrics-editor-bottom .m-error { margin-bottom:8px; font-size:12px; }
+.mobile-app .m-lyrics-timing-help { margin-bottom:8px; color:var(--m-lyric-muted); font-size:12px; }
+.mobile-app .m-lyrics-timing-help:empty { display:none; }
 .mobile-app .m-lyrics-editor-controls { display:flex; align-items:center; gap:8px; }
 .mobile-app .m-lyrics-editor-controls > .m-button { min-height:44px; padding:8px 10px; font-size:13px; gap:6px; }
-.mobile-app .m-lyrics-editor-controls > .m-button:not(.m-primary) { flex:1; min-width:0; }
-.mobile-app .m-lyrics-actions { position:absolute; bottom:100%; left:0; width:min(240px,100%); border:1px solid var(--m-line); background:var(--m-surface); border-radius:14px; padding:4px 12px; box-shadow:0 -6px 24px rgb(36 33 27 / .1); }
+.mobile-app .m-lyrics-editor-controls > .m-button:not(.m-primary) { flex:1; min-width:44px; }
+.mobile-app .m-lyrics-actions { position:absolute; bottom:100%; left:0; display:flex; flex-direction:column; width:min(240px,100%); border:1px solid var(--m-line); background:var(--m-surface); border-radius:14px; padding:4px 12px; box-shadow:0 -6px 24px rgb(36 33 27 / .1); }
 .mobile-app .m-lyrics-actions .m-menu-action:last-child { border:0; }
 .mobile-app .m-lyrics-discard { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .mobile-app .m-lyrics-discard > span { flex-basis:100%; font-size:12px; color:var(--m-muted); }
@@ -226,12 +228,12 @@
   .mobile-app .m-navigation { gap:4px; }
   .mobile-app .m-navigation > button { min-height:44px; padding:6px 12px; }
   .mobile-app .m-navigation > button:nth-child(3) { margin-top:8px; }
-  .mobile-app .m-sheet-content:has(> .m-import-option), .mobile-app .m-sheet-content:has(> .m-listening-toggles) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; }
-  .mobile-app .m-sheet-content:has(> .m-import-option) > :not(.m-import-option), .mobile-app .m-listening-toggles { grid-column:1 / -1; }
+  .mobile-app .m-sheet-content:has(> .m-import-option) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; }
+  .mobile-app .m-sheet-content:has(> .m-import-option) > :not(.m-import-option) { grid-column:1 / -1; }
   .mobile-app .m-import-option { min-width:0; min-height:84px; padding:12px; }
   .mobile-app .m-picker-hint a { display:inline-flex; align-items:center; min-height:44px; }
-  .mobile-app .m-companion-options, .mobile-app .m-track-manager, .mobile-app .m-vocal-sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  .mobile-app .m-companion-options > button, .mobile-app .m-managed-track, .mobile-app .m-vocal-source { min-width:0; }
+  .mobile-app .m-companion-options, .mobile-app .m-vocal-sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .mobile-app .m-companion-options > button, .mobile-app .m-vocal-source { min-width:0; }
   .mobile-app .m-vocal-source { padding:12px; gap:10px; }
   .mobile-app .m-queue-song strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
   .mobile-app .m-setting-row { min-height:56px; padding-block:12px; }
@@ -242,7 +244,7 @@
   .mobile-app .m-album-sheet > .m-sheet-content > .m-kicker { grid-column:2; grid-row:1; align-self:end; }
   .mobile-app .m-album-sheet > .m-sheet-content > .m-album-song-selection { grid-column:2; grid-row:2 / span 4; align-self:start; }
   .mobile-app .m-lyrics-sheet { container-name:mobile-lyric-editor; container-type:size; }
-  .mobile-app .m-lyrics-sheet > .m-sheet-content { display:grid; grid-template-columns:minmax(0,1fr) 224px; grid-template-rows:52px auto minmax(0,1fr); gap:0 16px; overflow:hidden; padding:0 16px; }
+  .mobile-app .m-lyrics-sheet > .m-sheet-content { display:grid; grid-template-columns:minmax(0,1fr) 248px; grid-template-rows:52px auto minmax(0,1fr); gap:0 16px; overflow:hidden; padding:0 16px; }
   .mobile-app .m-lyrics-editor-list { grid-column:1; grid-row:1 / -1; min-height:0; }
   .mobile-app .m-lyrics-editor-toolbar { grid-column:2; grid-row:1; }
   .mobile-app .m-lyrics-editor-caption { grid-column:2; grid-row:2; }

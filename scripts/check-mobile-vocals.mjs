@@ -37,7 +37,7 @@ await new Promise(resolve=>tlsServer.listen(0,'127.0.0.1',resolve));const modelO
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin=`http://127.0.0.1:${server.address().port}`;
 const results={modelBytes:Object.values(modelSizes).reduce((sum,size)=>sum+size,0),engines:[],errors:[],limitations:['Browser engines and mobile viewports, not physical iPhones. The pinned real Spleeter FP16 weights are served from the local test cache.']};
 const close=async page=>{if(await page.locator('dialog[open]').count())await page.getByRole('button',{name:'Close panel',exact:true}).click()};
-const vocals=async page=>{await close(page);await page.getByRole('button',{name:'Listening options',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Vocal lip sync',exact:true}).click()};
+const vocals=async page=>{await close(page);await page.locator('.m-stage-vocals').click()};
 const range=async(page,time)=>page.locator('[aria-label="Playback position"]').evaluate((input,value)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,String(value));input.dispatchEvent(new Event('input',{bubbles:true}))},time);
 const choose=async(page,name)=>{await close(page);await page.getByRole('button',{name:'Open navigation',exact:true}).click();await page.getByRole('button',{name:'Music companion',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:new RegExp(name,'i')}).click();await close(page);await page.waitForSelector(`.live2d-stage[data-companion="${name==='Hiyori'?'hiyori':'hong-xi'}"][data-status="ready"]`)};
 let code=0;

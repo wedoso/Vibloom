@@ -1,3 +1,5 @@
+import { systemLyricsDiagnostics } from "./systemLyricsDiagnostics";
+
 export type PlaybackIssue = "missing_file" | "read_failed" | "decode_failed" | "resume_timeout" | "resume_failed" | "clock_stalled" | "media_control";
 export type PlaybackPhase = "idle" | "preparing" | "recovering" | "playing" | "paused" | "error";
 export type PlaybackStage = "resume" | "read" | "decode" | "start";
@@ -30,6 +32,6 @@ export class PlaybackDiagnostics {
     // Deliberate allowlist: no raw exception text, track IDs, filenames, paths,
     // lyrics, artwork, audio or browser identifiers enter the shared report.
     const seconds = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value >= 0 ? Math.round(value * 1000) / 1000 : undefined;
-    return JSON.stringify({ version, online, audio: context ? { state: context.state, time: Math.round(context.currentTime * 100) / 100, baseLatency: seconds(context.baseLatency), outputLatency: seconds(context.outputLatency) } : null, ...this.snapshot }, null, 2);
+    return JSON.stringify({ version, online, audio: context ? { state: context.state, time: Math.round(context.currentTime * 100) / 100, baseLatency: seconds(context.baseLatency), outputLatency: seconds(context.outputLatency) } : null, systemLyrics: systemLyricsDiagnostics.read(), ...this.snapshot }, null, 2);
   }
 }

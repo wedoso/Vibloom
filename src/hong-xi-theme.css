@@ -30,7 +30,6 @@
   .brand-mark { background: var(--library-ink); }
   .brand-mark-center { fill: #c6ae77; }
   .brand-mark > svg { color: var(--hx-surface); }
-  .console-heading h1 em,
   .library-welcome h1 em,
   .library-list-heading h1 em { color: var(--library-accent); }
 
@@ -45,7 +44,6 @@
   .header-icon-button,
   .mobile-nav-button,
   .reconnect-button,
-  .engine-status,
   .open-library-button,
   .quiet-compare-entry button,
   .library-list-toolbar > label { background: var(--library-paper); }
@@ -79,10 +77,8 @@
   .library-lyrics.lyrics-source-b { --lyrics-accent: rgb(var(--hx-b-rgb)); }
   .library-lyrics-empty { color: var(--library-muted); }
   .library-lyrics-empty > button { border-color: rgb(72 107 153 / .26); background: var(--library-paper); }
-  .library-lyrics-list p,
-  .is-player-shell .console-lower .library-lyrics .library-lyrics-list p { color: rgb(36 51 76 / .48); }
-  .library-lyrics-list p.is-past,
-  .is-player-shell .console-lower .library-lyrics .library-lyrics-list p.is-past { color: rgb(36 51 76 / .32); }
+  .library-lyrics-list p { color: rgb(36 51 76 / .48); }
+  .library-lyrics-list p.is-past { color: rgb(36 51 76 / .32); }
   .library-lyrics-list p.is-current,
   .is-player-shell .console-lower .library-lyrics .library-lyrics-list p.is-current {
     color: transparent;
