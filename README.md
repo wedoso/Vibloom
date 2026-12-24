@@ -33,6 +33,8 @@ A private music player for desktop and mobile browsers, macOS, and Windows. List
 
 Mobile devices automatically open the dedicated mobile interface. Desktop browsers and Electron retain the desktop interface. Browser previews can use `?ui=mobile` or `?ui=desktop`; the two interfaces keep separate local libraries.
 
+Both interfaces follow the system light or dark appearance immediately, including while music is playing. Hiyori and Hong Xi each have a palette for both appearances.
+
 On iPhone/iPad, choose **Import your music → Choose files**, then browse **iCloud Drive** or **On My iPhone** in Files. Folder selection and audio formats depend on the browser and OS. Cached music is not a backup: browser storage can be cleared, so keep your original files.
 
 ## Quick start
@@ -49,7 +51,7 @@ On mobile, tap **Edit lyrics** in Player, or open **Listening options → Open l
 
 **Listening options → Lock-screen & car lyrics** enables or disables system lyric publishing on mobile and remembers your choice. In-app lyrics continue to work with this switch off. Car lyrics use the system artist field because browsers cannot directly control a Bluetooth receiver's lyric display.
 
-Timed system lyrics check the audio clock at up to 100 ms intervals and update only the artist field on each line change. System progress extrapolates from the existing position anchor, with updates for transport changes and measured drift instead of rewriting it on every lyric. Playback status → Copy diagnostics includes browser lyric timing counters without lyric content; receiver delivery remains unobservable. Lock-screen and receiver behavior still need physical-device verification; see the [publishing history](docs/mobile-ui.md#system-lyric-publishing-history).
+Timed system lyrics check the audio clock every 100 ms and schedule extra checks near line boundaries. Playback progress updates leave those checks scheduled. If a line goes missing, open **Storage → Playback status & help → Copy diagnostics** before switching songs. The `systemLyrics` section includes missed checks after the page returns from the background, without including any lyric text. Compare the phone's lock screen and the car display to help locate where the line went missing. The browser cannot confirm receiver delivery. See the [publishing history](docs/mobile-ui.md#system-lyric-publishing-history).
 
 On desktop, Shuffle plays each queued song once per cycle. Added songs join the current cycle and **Play next** takes priority. Queue keeps listing already-played songs after a cycle ends; enable **Repeat all** for continuous shuffled playback, including a one-song queue.
 
