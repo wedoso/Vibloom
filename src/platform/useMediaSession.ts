@@ -34,12 +34,13 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
     if (!state.enabled || !navigator.mediaSession) return;
     const positions = createMediaPositionPublisher(navigator.mediaSession, () => controlsRef.current.getTime(), undefined, () => controlsRef.current.isAdvancing?.() ?? stateRef.current.isPlaying);
     positionUpdates.current = positions;
-    const wake = () => {
+    const publishPosition = () => positions.update(stateRef.current, true);
+    const onPageShow = () => {
       lyricUpdates.current?.refresh();
-      positions.update(stateRef.current, true);
+      publishPosition();
     };
-    document.addEventListener("visibilitychange", wake);
-    window.addEventListener("pageshow", wake);
+    document.addEventListener("visibilitychange", publishPosition);
+    window.addEventListener("pageshow", onPageShow);
     const unbind = bindMediaSession(navigator.mediaSession, {
       play: () => controlsRef.current.play(),
       pause: () => controlsRef.current.pause(),
@@ -49,7 +50,10 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
         await controlsRef.current.seek(time);
         // System controls can seek while visual rendering is suspended. Read
         // the completed audio seek, without waiting for a React state update.
-        if (positionUpdates.current === positions) wake();
+        if (positionUpdates.current === positions) {
+          lyricUpdates.current?.refreshAfterSeek();
+          publishPosition();
+        }
       },
       getTime: () => controlsRef.current.getTime(),
       onError: () => controlsRef.current.onError(),
@@ -63,7 +67,7 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
     const metadataObserver = anchor ? null : createMediaMetadataObserver();
     anchorRef.current = anchor;
     return () => {
-      document.removeEventListener("visibilitychange", wake); window.removeEventListener("pageshow", wake);
+      document.removeEventListener("visibilitychange", publishPosition); window.removeEventListener("pageshow", onPageShow);
       positionUpdates.current = null; anchor?.dispose(); metadataObserver?.dispose(); anchorRef.current = null; unbind();
     };
   }, [state.enabled]);
@@ -77,7 +81,7 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
     const interval = state.isPlaying && systemLyricsActive ? 100 : 1000;
     const timer = window.setInterval(() => {
       // Catch up to the heard line if its boundary callback was delayed.
-      lyricUpdates.current?.refresh(true);
+      lyricUpdates.current?.refresh();
       positionUpdates.current?.update(stateRef.current);
     }, interval);
     return () => window.clearInterval(timer);
@@ -123,14 +127,15 @@ export function useMediaSession(state: MediaState, controls: MediaControls) {
     const updates = bindMediaSessionLyrics(metadata, state.systemLyricsEnabled === false ? [] : state.lyrics ?? [], () => controlsRef.current.getTime(), state.duration, state.systemLyricsEnabled !== false && state.isPlaying, document,
       () => {}, sample => systemLyricsDiagnostics.record(sample));
     lyricUpdates.current = updates;
-    const wake = () => updates.refresh();
-    window.addEventListener("pageshow", wake);
-    return () => { updates.dispose(); lyricUpdates.current = null; window.removeEventListener("pageshow", wake); };
+    return () => { updates.dispose(); lyricUpdates.current = null; };
   }, [state.enabled, state.trackId, state.systemLyricsEnabled, state.lyrics, state.title, state.album, state.artwork, state.duration, state.isPlaying]);
 
-  // Seeks update immediately, including while paused. Playback polling above
-  // also runs without React rendering or requestAnimationFrame in the background.
-  useEffect(() => { lyricUpdates.current?.refresh(); }, [state.position, state.positionRevision]);
+  // A seek can leave the rendered position unchanged. During playback its
+  // revision is the signal, so regular UI ticks leave the lyric timer alone.
+  useEffect(() => { lyricUpdates.current?.refreshAfterSeek(); }, [state.positionRevision]);
+  useEffect(() => {
+    if (!state.isPlaying) lyricUpdates.current?.refreshAfterSeek();
+  }, [state.isPlaying, state.position]);
 
   useEffect(() => {
     if (!state.enabled || !navigator.mediaSession) return;
