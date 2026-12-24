@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, powerMonitor, protocol, session, shell } from "electron";
+import { app, BrowserWindow, ipcMain, nativeTheme, net, powerMonitor, protocol, session, shell } from "electron";
 import electronUpdater from "electron-updater";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -132,12 +132,13 @@ function installUpdateHandlers() {
 }
 
 function createMainWindow() {
+  const backgroundColor = () => nativeTheme.shouldUseDarkColors ? "#1a1716" : "#f8f3eb";
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 640,
     minHeight: 680,
-    backgroundColor: "#f8f3eb",
+    backgroundColor: backgroundColor(),
     show: false,
     title: "Vibloom",
     icon: path.join(import.meta.dirname, "../dist/vibloom-icon.png"),
@@ -150,6 +151,9 @@ function createMainWindow() {
       backgroundThrottling: false,
     },
   });
+  const updateBackground = () => window.setBackgroundColor(backgroundColor());
+  nativeTheme.on("updated", updateBackground);
+  window.once("closed", () => nativeTheme.removeListener("updated", updateBackground));
 
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   let lastVisibility;

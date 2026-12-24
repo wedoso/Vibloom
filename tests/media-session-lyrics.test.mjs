@@ -27,7 +27,7 @@ test('background clock updates only changed artist text, preserves other metadat
   updates.refresh(); updates.refresh(); assert.equal(writes.length, 1, 'no redundant platform updates');
   // No React render and no rAF: a delayed timer must jump to the correct line.
   time = 10.5; t.mock.timers.tick(1000); assert.equal(artist, 'Last line');
-  time = 5.5; updates.refresh(); assert.equal(artist, 'Second line', 'backwards seek updates immediately');
+  time = 5.5; updates.refreshAfterSeek(); assert.equal(artist, 'Second line', 'backwards seek updates immediately');
   time = 8; events.dispatchEvent(new Event('visibilitychange')); assert.equal(artist, 'Vibloom');
   time = 12; t.mock.timers.tick(1000); assert.equal(artist, 'Vibloom');
   assert.equal(metadata.title, 'Real song'); assert.equal(metadata.album, 'Album'); assert.deepEqual(metadata.artwork, [{ src: 'cover.png' }]);
@@ -42,7 +42,7 @@ test('paused lyrics stay stable, paused seeks refresh, and removing/switching ly
   const paused = bindMediaSessionLyrics(metadata, lines, () => time, 12, false, events);
   assert.equal(metadata.artist, '第一行歌词');
   time = 5.5; t.mock.timers.tick(10000); assert.equal(metadata.artist, '第一行歌词', 'paused mode has no polling');
-  paused.refresh(); assert.equal(metadata.artist, 'Second line'); paused.dispose();
+  paused.refreshAfterSeek(); assert.equal(metadata.artist, 'Second line'); paused.dispose();
   const empty = bindMediaSessionLyrics(metadata, [], () => time, 12, true, events);
   assert.equal(metadata.artist, 'Vibloom'); empty.dispose();
   const next = bindMediaSessionLyrics(metadata, [{ time: 0, text: 'Next song lyric' }], () => 0, 20, false, events);
@@ -67,7 +67,7 @@ test('a seek into rapid lyrics re-arms the next boundary instead of waiting for 
   const metadata = { get artist() { return artist; }, set artist(value) { artist = value; writes.push(value); } };
   const binding = bindMediaSessionLyrics(metadata, fast, () => offset + Date.now() / 1000, 40, true, new EventTarget());
   t.after(() => binding.dispose());
-  t.mock.timers.tick(100); offset = 29.9; binding.refresh();
+  t.mock.timers.tick(100); offset = 29.9; binding.refreshAfterSeek();
   for (let ms = 0; ms < 600; ms += 5) t.mock.timers.tick(5);
   assert.deepEqual(writes, fast.map(line => line.text), 'a paused visual renderer must not leave lyrics on the pre-seek schedule');
 });
@@ -86,6 +86,21 @@ test('timing diagnostics distinguish a delayed check from an explicit seek witho
   assert.ok(delayed.gapMs > 0);
   assert.equal(delayed.hidden, true);
   assert.doesNotMatch(JSON.stringify(samples), /歌词|Second|Last/);
-  time = 0; binding.refresh(); time = 10.5; binding.refresh();
+  time = 0; binding.refreshAfterSeek(); time = 10.5; binding.refreshAfterSeek();
   assert.equal(samples.at(-1).skippedLines, 0, 'explicit seeks do not count as missed lyric callbacks');
+});
+
+test('a heartbeat just before a short lyric leaves its earlier boundary check scheduled', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.mock.method(performance, 'now', () => Date.now());
+  const metadata = { artist: 'Vibloom' };
+  const fast = [{ time: 0, text: 'Before' }, { time: .05, text: 'Short line' }, { time: .057, text: 'After' }];
+  const binding = bindMediaSessionLyrics(metadata, fast, () => Date.now() / 1000, 10, true, new EventTarget());
+  t.after(() => binding.dispose());
+  t.mock.timers.tick(18);
+  binding.refresh();
+  t.mock.timers.tick(3);
+  assert.equal(metadata.artist, 'Short line');
+  t.mock.timers.tick(10);
+  assert.equal(metadata.artist, 'After');
 });

@@ -1,15 +1,32 @@
 /* Loaded only by mobile/main.tsx. Desktop entry never imports this stylesheet. */
 body[data-vibloom-ui="mobile"] { margin: 0; -webkit-font-smoothing: antialiased; }
 .mobile-app {
-  --m-ink: #2f2924; --m-muted: #776d64; --m-line: rgba(71,58,47,.13); --m-paper: rgba(255,252,246,.9); --m-surface: #fffaf3; --m-accent: #b65c3f; --m-soft: #eee4d7; --m-a: #547f79; --m-b: #b65c3f;
+  --m-ink: var(--night-ink, #2f2924);
+  --m-muted: var(--night-muted, #776d64);
+  --m-line: var(--night-line, rgba(71,58,47,.13));
+  --m-paper: var(--night-panel, rgba(255,252,246,.9));
+  --m-surface: var(--night-surface, #fffaf3);
+  --m-accent: var(--night-accent, #b65c3f);
+  --m-soft: var(--night-subtle, #eee4d7);
+  --m-a: rgb(var(--night-a-rgb, 84 127 121));
+  --m-b: rgb(var(--night-b-rgb, 182 92 63));
   --m-sans: ui-sans-serif,-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI","PingFang SC","PingFang TC","Hiragino Sans","Yu Gothic","Noto Sans CJK SC","Noto Sans CJK TC","Noto Sans JP",Arial,sans-serif;
   --m-serif: Georgia,"Times New Roman","Songti SC","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK SC","Noto Serif",serif;
   --m-dock-space: 76px; --m-vv-height: 100dvh; --m-vv-bottom: 0px;
   --ink: var(--m-ink); --muted: var(--m-muted); --green: var(--m-a); --orange: var(--m-b);
-  min-height: 100dvh; color: var(--m-ink); color-scheme: light; font: 400 14px/1.5 var(--m-sans);
-  background: radial-gradient(circle at 78% 18%,rgba(239,188,162,.25),transparent 31rem),linear-gradient(135deg,#f9f3e9,#f4eee5 46%,#eee6dc);
+  min-height: 100dvh; color: var(--m-ink); font: 400 14px/1.5 var(--m-sans);
 }
-.mobile-app[data-companion="hong-xi"] { --m-ink: #24334c; --m-muted: #60718a; --m-line: rgb(52 78 113 / .15); --m-paper: rgb(249 252 255 / .94); --m-surface: #f9fcff; --m-accent: #486b99; --m-soft: #e7eef7; --m-a: #416b97; --m-b: #846091; background: radial-gradient(ellipse at 56% 32%,rgb(174 196 229 / .33),transparent 54%),linear-gradient(135deg,#f5f8fc,#edf3fa 52%,#e4ecf7); }
+.mobile-app[data-companion="hong-xi"] {
+  --m-ink: var(--night-ink, #24334c);
+  --m-muted: var(--night-muted, #60718a);
+  --m-line: var(--night-line, rgb(52 78 113 / .15));
+  --m-paper: var(--night-panel, rgb(249 252 255 / .94));
+  --m-surface: var(--night-surface, #f9fcff);
+  --m-accent: var(--night-accent, #486b99);
+  --m-soft: var(--night-subtle, #e7eef7);
+  --m-a: rgb(var(--night-a-rgb, 65 107 151));
+  --m-b: rgb(var(--night-b-rgb, 132 96 145));
+}
 .mobile-app.has-mini { --m-dock-space: 156px; }
 .mobile-app *, .mobile-app *::before, .mobile-app *::after { box-sizing: border-box; }
 .mobile-app button, .mobile-app input, .mobile-app select, .mobile-app textarea { font: inherit; color: inherit; }
@@ -165,7 +182,7 @@ body[data-vibloom-ui="mobile"] { margin: 0; -webkit-font-smoothing: antialiased;
 .m-loading { display: flex; align-items: center; gap: 10px; padding: 16px; border: 1px solid var(--m-line); border-radius: 14px; background: var(--m-paper); }
 .m-loading > span { width: 16px; height: 16px; border: 2px solid var(--m-line); border-top-color: var(--m-accent); border-radius: 50%; animation: m-record-spin 1s linear infinite; }
 .mobile-app .m-sheet { position: fixed; inset: auto 0 var(--m-vv-bottom); margin: 0 auto; width: min(600px,calc(100% - 16px)); max-height: min(860px,calc(100dvh - 12px),calc(var(--m-vv-height) - 12px)); padding: 0; border: 1px solid var(--m-line); border-bottom: 0; border-radius: 24px 24px 0 0; color: var(--m-ink); background: var(--m-surface); box-shadow: 0 -12px 50px rgb(36 51 76 / .12); overflow-y: auto; overscroll-behavior: contain; }
-.m-sheet::backdrop { background: rgba(36,43,55,.28); backdrop-filter: blur(5px); }
+.m-sheet::backdrop { background: var(--night-backdrop, rgba(36,43,55,.28)); backdrop-filter: blur(5px); }
 .m-sheet > header { display: flex; align-items: center; gap: 10px; justify-content: space-between; position: sticky; top: 0; z-index: 2; padding: 14px 16px 10px 20px; border-bottom: 1px solid var(--m-line); background: var(--m-surface); }
 .m-sheet > header h2 { min-width: 0; overflow-wrap: anywhere; font-size: 24px; line-height: 1.3; }
 .m-sheet-content { padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 20px; }
@@ -295,10 +312,10 @@ body[data-vibloom-ui="mobile"] { margin: 0; -webkit-font-smoothing: antialiased;
 .m-time-line i { display:block; height:100%; background:var(--m-accent); }
 .mobile-app .m-room-hero.is-away { top:14px; }
 /* Same shared Live2D rhythm variables and scale coefficients as desktop. */
-.mobile-app .live2d-stage { --stage-light-rgb:84 127 121; }
-.mobile-app .live2d-stage.light-b { --stage-light-rgb:200 95 109; }
-.mobile-app[data-companion="hong-xi"] .live2d-stage.light-a { --stage-light-rgb:65 107 151; }
-.mobile-app[data-companion="hong-xi"] .live2d-stage.light-b { --stage-light-rgb:132 96 145; }
+.mobile-app .live2d-stage { --stage-light-rgb:var(--night-a-rgb, 84 127 121); }
+.mobile-app .live2d-stage.light-b { --stage-light-rgb:var(--night-b-rgb, 200 95 109); }
+.mobile-app[data-companion="hong-xi"] .live2d-stage.light-a { --stage-light-rgb:var(--night-a-rgb, 65 107 151); }
+.mobile-app[data-companion="hong-xi"] .live2d-stage.light-b { --stage-light-rgb:var(--night-b-rgb, 132 96 145); }
 .mobile-app .stage-disc-viewport { display:block; position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; -webkit-mask-image:linear-gradient(to right,transparent 0,#000 11%,#000 89%,transparent 100%),linear-gradient(to bottom,#000 0,#000 calc(100% - 92px),rgba(0,0,0,.88) calc(100% - 68px),rgba(0,0,0,.38) calc(100% - 30px),transparent 100%); -webkit-mask-composite:source-in; mask-image:linear-gradient(to right,transparent 0,#000 11%,#000 89%,transparent 100%),linear-gradient(to bottom,#000 0,#000 calc(100% - 92px),rgba(0,0,0,.88) calc(100% - 68px),rgba(0,0,0,.38) calc(100% - 30px),transparent 100%); mask-composite:intersect; }
 .mobile-app .stage-music-disc { position:absolute; width:calc(var(--stage-model-width,320px) * .812); aspect-ratio:1; left:var(--stage-subject-x,50%); top:var(--stage-subject-y,47%); border-radius:50%; pointer-events:none; background:rgb(var(--stage-light-rgb) / .34); border:1px solid rgb(var(--stage-light-rgb) / .18); opacity:calc(.3 + var(--music-active,0) * .06 + var(--music-energy-long,0) * .08 + var(--beat-tier,0) * .04); transform:translate(-50%,-50%) scale(calc(.91 + var(--music-energy-long,0) * .05 + var(--beat-tier,0) * .24 + var(--beat-pulse,0) * .04)); transform-origin:50% 50%; transition:background .8s ease,opacity .16s linear; }
 @media (max-height:700px) { .mobile-app.is-room .m-header { min-height:60px; } .mobile-app.is-room .m-content { padding-top:10px; gap:6px; } .mobile-app .m-room-title h1 { font-size:20px; } .mobile-app .m-room-hero.is-away { top:10px; } .m-play-main { width:60px; height:60px; } }
@@ -526,9 +543,9 @@ body[data-vibloom-ui="mobile"] { margin: 0; -webkit-font-smoothing: antialiased;
 .mobile-app .m-vocal-ring-track { stroke:var(--ring-track); }
 .mobile-app .m-vocal-ring-value { stroke:var(--ring-accent); stroke-linecap:round; }
 .mobile-app .m-vocal-ring.is-waiting { animation:m-vocal-wait 1.4s linear infinite; }
-.mobile-app .m-vocal-ring.is-error { --ring-accent:#996b42; }
+.mobile-app .m-vocal-ring.is-error { --ring-accent:var(--night-warning, #996b42); }
 .mobile-app .camera-capsule > .m-stage-vocals.is-active .m-vocal-ring { --ring-accent:var(--m-surface); --ring-track:color-mix(in srgb,var(--m-surface) 24%,transparent); }
-.mobile-app .camera-capsule > .m-stage-vocals.is-active .m-vocal-ring.is-error { --ring-accent:#e0b488; }
+.mobile-app .camera-capsule > .m-stage-vocals.is-active .m-vocal-ring.is-error { --ring-accent:var(--night-on-accent, #e0b488); }
 @keyframes m-vocal-wait { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .mobile-app .m-vocal-ring.is-waiting { animation:none; } }
 

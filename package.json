@@ -1,6 +1,6 @@
 {
   "name": "vibloom",
-  "version": "1.14.4",
+  "version": "1.15.0",
   "description": "A private local music player with synchronized A/B comparison and a Live2D companion.",
   "author": "Vibloom contributors",
   "license": "MIT",
@@ -60,6 +60,11 @@
     "pixi.js": "^7.4.3",
     "react": "19.2.6",
     "react-dom": "19.2.6"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",

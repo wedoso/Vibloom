@@ -7,14 +7,14 @@
 .library-app .track-feature-icons { display: grid; grid-template-columns: repeat(3, 24px); gap: 2px; }
 .library-app .track-status-icon { position: relative; border: 0; background: transparent; border-radius: 6px; color: var(--library-accent); }
 .library-app .track-row .track-states .track-feature-icons > .track-status-icon { border: 0; background: transparent; }
-.library-app .track-status-icon.has-lyrics { color: #527360; }
-.library-app .track-status-icon.has-version-b { color: #a04d5a; }
+.library-app .track-status-icon.has-lyrics { color: var(--night-success, #527360); }
+.library-app .track-status-icon.has-version-b { color: rgb(var(--night-b-rgb, 160 77 90)); }
 .library-app .track-status-icon.is-muted { color: var(--library-muted); opacity: .28; }
 .library-app .track-status-icon.is-muted:hover,
 .library-app .track-status-icon.is-muted:focus-visible { opacity: 1; }
 .library-app .track-status-icon:focus-visible { outline: 2px solid var(--library-accent); outline-offset: 2px; }
 .library-app .track-status-icon.vocal-error,
-.library-app .track-status-icon.comparison-reconnect { color: #996b42; }
+.library-app .track-status-icon.comparison-reconnect { color: var(--night-warning, #996b42); }
 .library-app .vocal-ready-check { position: absolute; bottom: 1px; right: 0; border-radius: 50%; color: var(--library-accent); background: var(--library-paper); }
 .library-app .vocal-spinner { animation: library-vocal-spin 1.5s linear infinite; }
 @keyframes library-vocal-spin { to { transform: rotate(360deg); } }
@@ -29,7 +29,7 @@
 .library-app .track-vocal-job progress::-webkit-progress-bar { background: var(--library-line); }
 .library-app .track-vocal-job progress::-webkit-progress-value { background: var(--library-accent); }
 .library-app .track-vocal-job progress::-moz-progress-bar { background: var(--library-accent); }
-.library-app .track-vocal-job.is-error { padding-bottom: 0; color: #996b42; }
+.library-app .track-vocal-job.is-error { padding-bottom: 0; color: var(--night-warning, #996b42); }
 .library-app .track-menu-wrap > button.is-open { color: var(--library-ink); background: var(--library-line); }
 .library-app .track-action-popover { position: fixed; inset: auto; margin: 0; padding: 8px; width: 252px; max-height: min(440px, calc(100dvh - 24px)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--library-line); border-radius: 15px; background: var(--library-paper); color: var(--library-ink); font-family: var(--library-sans); box-shadow: 0 14px 38px rgb(36 51 76 / .12); }
 .library-app .track-action-popover::backdrop { background: transparent; }
@@ -48,7 +48,7 @@
 .library-app .track-action-file > div { min-width: 0; }
 .library-app .track-action-file strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 550; }
 .library-app .track-action-file small { display: block; font-size: 10px; color: var(--library-muted); margin-top: 4px; }
-.library-app .track-action-popover button.is-destructive { color: #996b42; }
+.library-app .track-action-popover button.is-destructive { color: var(--night-warning, #996b42); }
 .library-app .track-action-album-select { display: grid; gap: 7px; padding: 12px 10px; font-size: 10px; color: var(--library-muted); }
 .library-app .track-action-album-select .styled-select-trigger { min-height: 32px; border: 1px solid var(--library-line); }
 .library-app .track-action-membership { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 10px; color: var(--library-muted); overflow-wrap: anywhere; }

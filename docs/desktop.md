@@ -2,6 +2,8 @@
 
 Vibloom uses Electron as a secure desktop shell around the same React/Vite renderer deployed to the web. Windows, macOS, and the static website share the player, library, storage contract, lyrics, and Live2D code.
 
+The desktop app follows the system light or dark appearance. Electron matches the window background to the system at startup, and the renderer updates the library, player, and open dialogs when the appearance changes.
+
 ## Local development
 
 Install dependencies and open the Electron app with Vite hot reload:

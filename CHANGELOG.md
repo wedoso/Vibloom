@@ -2,6 +2,12 @@
 
 Notable changes to Vibloom are recorded here. Release entries summarize the changes shipped from `main`.
 
+## [1.15.0](https://github.com/wedoso/Vibloom/compare/v1.14.4...v1.15.0) (2026-12-24)
+
+- Follow system light and dark appearance on desktop and mobile. Both companions have their own palettes for each appearance, including in the library, player, and dialogs.
+- Keep scheduled lyric updates from being delayed by routine playback refreshes and fallback checks. Lock-screen and car lyric diagnostics now record missed lines when the page returns from the background and exclude deliberate seeks. Receiver delivery still depends on the device.
+- Use patched `semver` in the desktop updater.
+
 ## [1.14.4](https://github.com/wedoso/Vibloom/compare/v1.14.3...v1.14.4) (2026-12-01)
 
 - Align the desktop original and selected comparison waveforms on a shared time scale. Shorter versions show where audio ends, and the remaining versions fit beneath the selected one.

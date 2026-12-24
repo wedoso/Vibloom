@@ -123,7 +123,7 @@ function hookFixture(t, userAgent = 'Mozilla/5.0 AppleWebKit/537.36 Chrome/140.0
   let time = 0, advancing = true, errors = 0;
   const controls = { getTime: () => time, isAdvancing: () => advancing, play() {}, pause() {}, next() {}, previous() {}, seek() {}, onError() { errors++; } };
   t.after(() => { for (const effect of f.effects) effect?.cleanup?.(); for (const [name, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; } });
-  return { session, requests, metadataWrites, positionWrites, events, audios, handlers, controls, get errors() { return errors; }, setAdvancing(value) { advancing = value; }, setTime(value) { time = value; }, render(state, position = 0) { time = position; f.cursor = 0; useMediaSession({ enabled: true, position, ...snapshot, ...state }, controls); for (const effect of f.pending.splice(0)) effect(); } };
+  return { session, requests, metadataWrites, positionWrites, page, events, audios, handlers, controls, get errors() { return errors; }, setAdvancing(value) { advancing = value; }, setTime(value) { time = value; }, render(state, position = 0) { time = position; f.cursor = 0; useMediaSession({ enabled: true, position, ...snapshot, ...state }, controls); for (const effect of f.pending.splice(0)) effect(); } };
 }
 
 test('WebKit uses an empty metadata observer that never starts a competing audio route or ten-second timeline', async t => {
@@ -314,6 +314,52 @@ test('a seek revision refreshes lyrics even when the visual position has not cha
   assert.equal(metadata.artist, 'After seek');
   assert.equal(f.session.metadata, metadata);
   assert.equal(f.positionWrites.at(-1).position, 2.1);
+});
+
+test('playing position renders leave lyric deadlines and the diagnostic baseline alone', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
+  t.mock.method(performance, 'now', () => Date.now());
+  const { systemLyricsDiagnostics } = await loadTs('../src/platform/systemLyricsDiagnostics.ts');
+  const f = hookFixture(t), lyrics = [{ time: 0, text: 'Before' }, { time: .05, text: 'Short line' }, { time: .057, text: 'After' }];
+  f.render({ lyrics });
+  const before = systemLyricsDiagnostics.read();
+  f.setTime(.018); t.mock.timers.tick(18);
+  f.render({ lyrics }, .018);
+  assert.equal(systemLyricsDiagnostics.read().checks, before.checks);
+  f.setTime(.021); t.mock.timers.tick(3);
+  assert.equal(f.session.metadata.artist, 'Short line');
+});
+
+test('visibility and pageshow record missed cues once, while deliberate seeks reset the baseline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 0 });
+  t.mock.method(performance, 'now', () => Date.now());
+  const { systemLyricsDiagnostics } = await loadTs('../src/platform/systemLyricsDiagnostics.ts');
+  const f = hookFixture(t);
+  const lyrics = Array.from({ length: 7 }, (_, time) => ({ time, text: `Line ${time}` }));
+  f.render({ lyrics });
+  const before = systemLyricsDiagnostics.read().checks;
+  t.mock.timers.setTime(2200); f.setTime(2.2);
+  f.page.visibilityState = 'hidden';
+  f.page.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(f.session.metadata.artist, 'Line 2');
+  assert.equal(systemLyricsDiagnostics.read().checks, before + 1);
+  assert.equal(systemLyricsDiagnostics.read().skippedLines, 1);
+  assert.equal(systemLyricsDiagnostics.read().maxCheckGapMs, 2200);
+
+  t.mock.timers.setTime(4300); f.setTime(4.3);
+  f.events.dispatchEvent(new Event('pageshow'));
+  assert.equal(f.session.metadata.artist, 'Line 4');
+  assert.equal(systemLyricsDiagnostics.read().checks, before + 2);
+  assert.equal(systemLyricsDiagnostics.read().skippedLines, 2);
+  assert.equal(systemLyricsDiagnostics.read().maxBoundaryLateMs, 300);
+
+  f.render({ lyrics, positionRevision: 1 }, 0);
+  assert.equal(f.session.metadata.artist, 'Line 0');
+  f.controls.seek = time => { f.setTime(time); };
+  f.handlers.get('seekto')({ seekTime: 6 });
+  await flush();
+  assert.equal(f.session.metadata.artist, 'Line 6');
+  assert.equal(systemLyricsDiagnostics.read().skippedLines, 2);
 });
 
 test('completed system seeks publish lyrics and position without a React render, including small paused seeks', async t => {

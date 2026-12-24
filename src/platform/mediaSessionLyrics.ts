@@ -23,10 +23,10 @@ export function mediaLyricArtist(lines: readonly MediaLyric[], time: number, dur
  * when visual rendering is suspended; only write when the lyric changes. */
 export function bindMediaSessionLyrics(metadata: Pick<MediaMetadata, "artist">, lines: readonly MediaLyric[], getTime: () => number, duration: number, playing: boolean, events: EventTarget = document, onChange: () => void = () => {}, onCheck?: (sample: { gapMs: number; lateMs: number; skippedLines: number; hidden: boolean; changed: boolean }) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined, disposed = false;
+  let nextCheckAt = 0;
   let lastIndex: number | undefined, lastCheck = performance.now();
-  const refresh = (continuous = false) => {
+  const check = (continuous: boolean) => {
     if (disposed) return false;
-    clearTimeout(timer);
     const time = getTime();
     const artist = mediaLyricArtist(lines, time, duration);
     const changed = metadata.artist !== artist;
@@ -40,23 +40,26 @@ export function bindMediaSessionLyrics(metadata: Pick<MediaMetadata, "artist">, 
     });
     lastCheck = now; lastIndex = index;
     if (!playing || !lines.length) return changed;
-    const next = lines[lyricIndex(lines, time) + 1]?.time ?? duration;
-    // Timers can be delayed in the background. Re-read the real audio clock
-    // instead of replaying stale lines. Schedule short lines at their boundary,
-    // and re-arm after every seek/refresh rather than keeping the old deadline.
-    // Clock checks are independent of native progress publication; unchanged
-    // lyric text still causes no metadata writes.
+    const next = lines[index + 1]?.time ?? duration;
+    // A heartbeat or wake-up can pull a check forward without postponing an
+    // already scheduled boundary. A seek changes the timeline, so re-arm it.
     const delay = Number.isFinite(time) && next > time
       ? Math.min(MAX_LYRIC_CHECK_MS, Math.max(MIN_LYRIC_CHECK_MS, (next - time - .03) * 1000))
       : MAX_LYRIC_CHECK_MS;
-    timer = setTimeout(() => refresh(true), delay);
+    const deadline = now + delay;
+    if (continuous && timer !== undefined && nextCheckAt <= deadline) return changed;
+    clearTimeout(timer);
+    nextCheckAt = deadline;
+    timer = setTimeout(() => { timer = undefined; check(true); }, delay);
     return changed;
   };
-  const wake = () => refresh();
-  events.addEventListener("visibilitychange", wake);
-  refresh();
+  const refresh = () => check(true);
+  const refreshAfterSeek = () => check(false);
+  events.addEventListener("visibilitychange", refresh);
+  refreshAfterSeek();
   return {
     refresh,
-    dispose() { disposed = true; clearTimeout(timer); events.removeEventListener("visibilitychange", wake); },
+    refreshAfterSeek,
+    dispose() { disposed = true; clearTimeout(timer); events.removeEventListener("visibilitychange", refresh); },
   };
 }
