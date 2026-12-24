@@ -186,11 +186,11 @@ test("covers camera-layout changes and animates persistent side sheets", async (
   assert.match(libraryStyles, /\.library-list-toolbar > div button[\s\S]*width: 88px[\s\S]*height: 32px/u);
   assert.match(libraryStyles, /lyrics-panel-enter/u);
   assert.match(libraryStyles, /lyric-line-enter/u);
-  assert.match(libraryStyles, /--lyrics-accent: rgb\(84 127 121\)/u);
-  assert.match(libraryStyles, /lyrics-source-b \{ --lyrics-accent: rgb\(200 95 109\)/u);
+  assert.match(libraryStyles, /--lyrics-accent: rgb\(var\(--library-a-rgb\)\)/u);
+  assert.match(libraryStyles, /lyrics-source-b \{ --lyrics-accent: rgb\(var\(--library-b-rgb\)\)/u);
   assert.match(waveform, /waveform-source-\$\{source === 0 \? "a" : "b"\}/u);
-  assert.match(libraryStyles, /waveform-source-a \{ --waveform-rgb: 84 127 121/u);
-  assert.match(libraryStyles, /waveform-source-b \{ --waveform-rgb: 200 95 109/u);
+  assert.match(libraryStyles, /waveform-source-a \{ --waveform-rgb: var\(--library-a-rgb\)/u);
+  assert.match(libraryStyles, /waveform-source-b \{ --waveform-rgb: var\(--library-b-rgb\)/u);
   assert.match(libraryStyles, /\.waveform-bars i[\s\S]*background: rgb\(var\(--waveform-rgb\)\)/u);
   assert.match(libraryStyles, /\.waveform-played[\s\S]*background: rgb\(var\(--waveform-rgb\) \/ \.2\)/u);
   assert.match(baseStyles, /--font-ui:[\s\S]*PingFang SC[\s\S]*Hiragino Sans[\s\S]*Yu Gothic/u);

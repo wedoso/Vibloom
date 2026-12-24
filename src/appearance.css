@@ -1,0 +1,72 @@
+:root {
+  color-scheme: light dark;
+  background: #f8f3eb;
+  color: #2f2924;
+}
+
+/* Components keep their original light colors as fallbacks. The dark roles
+   are shared by both layouts, with the companion changing the room palette. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --night-canvas: #1a1716;
+    --night-panel: #221e1c;
+    --night-surface: #2a2421;
+    --night-subtle: #332b27;
+    --night-hover: #3c312b;
+    --night-line: #51433d;
+    --night-ink: #f1e6dc;
+    --night-muted: #c0aca0;
+    --night-accent: #eaa384;
+    --night-a-rgb: 139 195 183;
+    --night-b-rgb: 234 156 169;
+    --night-on-accent: #211917;
+    --night-glow: rgb(188 109 80 / .14);
+    --night-success: #a6d1b3;
+    --night-warning: #e6bb87;
+    --night-danger: #f2aaa3;
+    --night-danger-fill: #763b37;
+    --night-backdrop: rgb(10 8 8 / .66);
+    background: var(--night-canvas);
+    color: var(--night-ink);
+  }
+
+  :is(.library-app, .mobile-app)[data-companion="hong-xi"] {
+    --night-canvas: #161c27;
+    --night-panel: #1d2533;
+    --night-surface: #263142;
+    --night-subtle: #2e3a4e;
+    --night-hover: #37455b;
+    --night-line: #4a5a73;
+    --night-ink: #e6edf8;
+    --night-muted: #b1c1da;
+    --night-accent: #a8c7f2;
+    --night-a-rgb: 153 197 244;
+    --night-b-rgb: 212 172 225;
+    --night-on-accent: #1a2230;
+    --night-glow: rgb(95 134 194 / .18);
+  }
+
+  :is(.library-app, .mobile-app) {
+    --night-room: radial-gradient(ellipse at 65% 24%, var(--night-glow), transparent 62%), var(--night-canvas);
+    --night-lyric-past: color-mix(in srgb, var(--night-muted) 80%, var(--night-canvas));
+  }
+
+  .library-app {
+    --ink: var(--library-ink);
+    --muted: var(--library-muted);
+    --line: var(--library-line);
+    --paper: var(--night-canvas);
+    --surface: var(--night-surface);
+  }
+
+  .library-app input::placeholder,
+  .mobile-app input::placeholder {
+    color: var(--night-muted);
+    opacity: 1;
+  }
+
+  ::selection {
+    background: var(--night-accent);
+    color: var(--night-on-accent);
+  }
+}

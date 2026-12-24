@@ -1,6 +1,15 @@
 /* The approved editorial composition, imported exclusively by MobileApp. */
-.mobile-app { --m-lyric-muted:#6b5d52; --m-lyric-fill-b:#9b4933; background:radial-gradient(ellipse at 65% 28%,rgb(230 205 174 / .18),transparent 65%),#faf5ec; }
-.mobile-app[data-companion="hong-xi"] { --m-lyric-muted:#536580; --m-lyric-fill-b:#735081; background:radial-gradient(ellipse at 60% 30%,rgb(174 196 229 / .2),transparent 65%),#f2f6fb; }
+.mobile-app {
+  --m-lyric-muted: var(--night-muted, #6b5d52);
+  --m-lyric-fill-b: rgb(var(--night-b-rgb, 155 73 51));
+  --m-room-light: radial-gradient(ellipse at 65% 28%,rgb(230 205 174 / .18),transparent 65%), #faf5ec;
+  background: var(--night-room, var(--m-room-light));
+}
+.mobile-app[data-companion="hong-xi"] {
+  --m-lyric-muted: var(--night-muted, #536580);
+  --m-lyric-fill-b: rgb(var(--night-b-rgb, 115 80 129));
+  --m-room-light: radial-gradient(ellipse at 60% 30%,rgb(174 196 229 / .2),transparent 65%), #f2f6fb;
+}
 .mobile-app .m-header { border-bottom:0; }
 .mobile-app .m-brand small { display:none; }
 .mobile-app .m-brand strong { font-size:26px; }
